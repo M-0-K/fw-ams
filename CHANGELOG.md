@@ -10,6 +10,9 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
   Ladegeräts, nach dem Standby oder bei vermeintlicher Abweichung neu und löschte damit die
   Freigabe im EC. Jetzt bleibt das Limit unangetastet, bis der Akku voll ist (spätestens 12 h);
   nach Ab-/Anstecken oder Standby wird die Freigabe erneut gesendet (#5)
+- Falsche Meldung „Akku kritisch – nur noch 0 %“, obwohl der Akku z. B. bei 60 % stand: Einzelne
+  Fehlmessungen von EC oder Windows (0 mAh, Akku kurz weg) werden jetzt verworfen und durch den
+  letzten gültigen Wert ersetzt; erst eine dauerhafte Änderung zählt (#6)
 
 ## [0.2.0] – 2026-11-12
 
