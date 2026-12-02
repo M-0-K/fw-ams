@@ -5,6 +5,11 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Geändert
+- Live-Diagramme skalieren die y-Achse nach den angezeigten Werten: Temperatur und Takt beginnen
+  nicht mehr bei 0, runde Schrittweiten statt Sprüngen auf 200 °C, weit entfernte Limits
+  (z. B. Fast-Limit bei wenig Last) stauchen die Kurven nicht mehr, sie werden abgeschnitten (#7)
+
 ### Behoben
 - „Einmalig auf 100 % laden“ wirkte nicht: fw-ams schrieb das Ladelimit beim Einstecken des
   Ladegeräts, nach dem Standby oder bei vermeintlicher Abweichung neu und löschte damit die
