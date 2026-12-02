@@ -3,6 +3,13 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+- Live-Diagramme skalieren die y-Achse nach den angezeigten Werten: Temperatur und Takt beginnen
+  nicht mehr bei 0, runde Schrittweiten statt Sprüngen auf 200 °C, weit entfernte Limits
+  (z. B. Fast-Limit bei wenig Last) stauchen die Kurven nicht mehr, sie werden abgeschnitten (#7)
+
 ## [0.2.0] – 2026-11-12
 
 ### Neu

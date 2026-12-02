@@ -102,6 +102,7 @@ export default function Live({
             title="CPU-Temperatur (Tctl)"
             unit="°C"
             digits={0}
+            zero={false}
             windowMs={windowMs}
             samples={history}
             series={[{ label: "Tctl", color: "var(--series-1)", get: (x) => x.tctlC }]}
@@ -111,6 +112,7 @@ export default function Live({
             title="CPU-Takt"
             unit="MHz"
             digits={0}
+            zero={false}
             windowMs={windowMs}
             samples={history}
             series={[
