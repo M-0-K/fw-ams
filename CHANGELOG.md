@@ -3,6 +3,13 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Behoben
+- Falsche Meldung „Akku kritisch – nur noch 0 %“, obwohl der Akku z. B. bei 60 % stand: Einzelne
+  Fehlmessungen von EC oder Windows (0 mAh, Akku kurz weg) werden jetzt verworfen und durch den
+  letzten gültigen Wert ersetzt; erst eine dauerhafte Änderung zählt (#6)
+
 ## [0.2.0] – 2026-11-12
 
 ### Neu

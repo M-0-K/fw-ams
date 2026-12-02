@@ -8,10 +8,69 @@ use crate::source::ec::{
     self, EcSource, RawPdPower, RawPdState, RawPower, RawTemp, RawThermal, RawVersions, SmbiosInfo,
 };
 use crate::source::{os_info, usb};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Polls in a row without any EC answer before the EC counts as lost (e.g. after standby)
 const EC_LOST_AFTER: u32 = 3;
+
+/// A state of charge that moves more than this between two polls is a misread
+/// (the EC or OS sometimes reports 0 mAh for a moment), see [`BatteryFilter`]
+const SOC_JUMP: f32 = 15.0;
+/// Misreads in a row that are replaced by the last good reading; after that the new value counts
+const GLITCHES_MAX: u32 = 3;
+/// Readings further apart than this are not compared (standby, hibernation)
+const GLITCH_WINDOW: Duration = Duration::from_secs(30);
+
+/// Drops single implausible battery readings, e.g. 0 % for one poll while the battery is at
+/// 60 %, which raised a false "battery critical" notification (#6)
+#[derive(Debug, Default)]
+pub struct BatteryFilter {
+    last: Option<(Battery, Instant)>,
+    glitches: u32,
+}
+
+impl BatteryFilter {
+    pub fn filter(&mut self, new: Option<Battery>) -> Option<Battery> {
+        self.filter_at(new, Instant::now())
+    }
+
+    fn filter_at(&mut self, new: Option<Battery>, now: Instant) -> Option<Battery> {
+        let recent = self
+            .last
+            .as_ref()
+            .filter(|(_, t)| now.saturating_duration_since(*t) < GLITCH_WINDOW)
+            .map(|(b, _)| b.clone());
+        let implausible = match (&new, &recent) {
+            // Battery missing for a moment
+            (None, Some(_)) => true,
+            (Some(new), Some(prev)) => {
+                new.full_mah == Some(0) || (new.soc_percent - prev.soc_percent).abs() > SOC_JUMP
+            }
+            (_, None) => false,
+        };
+        if implausible && self.glitch() {
+            match &new {
+                Some(b) => log::warn!(
+                    "ignoring implausible battery reading: {:.0} % ({:?} of {:?} mAh)",
+                    b.soc_percent,
+                    b.remaining_mah,
+                    b.full_mah
+                ),
+                None => log::warn!("battery missing for one reading, keeping the last one"),
+            }
+            return recent;
+        }
+        self.glitches = 0;
+        self.last = new.clone().map(|b| (b, now));
+        new
+    }
+
+    /// Counts a misread; `false` once there were too many in a row
+    fn glitch(&mut self) -> bool {
+        self.glitches += 1;
+        self.glitches <= GLITCHES_MAX
+    }
+}
 
 pub struct Collector {
     ec: Option<EcSource>,
@@ -21,6 +80,7 @@ pub struct Collector {
     versions: RawVersions,
     layout: Vec<slots::SlotDef>,
     os: Option<String>,
+    battery_filter: BatteryFilter,
 }
 
 impl Default for Collector {
@@ -40,6 +100,7 @@ impl Collector {
             versions: RawVersions::default(),
             layout,
             os: os_info::os_version(),
+            battery_filter: BatteryFilter::default(),
         };
         c.retry_ec();
         c
@@ -71,6 +132,12 @@ impl Collector {
     /// Read everything. When the EC stops answering for [`EC_LOST_AFTER`] polls it is dropped,
     /// the snapshot falls back to OS values and [`Collector::retry_ec`] reopens it later.
     pub fn snapshot(&mut self) -> Snapshot {
+        let mut s = self.read_snapshot();
+        s.battery = self.battery_filter.filter(s.battery.take());
+        s
+    }
+
+    fn read_snapshot(&mut self) -> Snapshot {
         let usb = usb::list();
         let model = self.smbios.model;
         let system = SystemInfo {
@@ -418,5 +485,56 @@ fn fan_label(name: &str) -> String {
         "Right Fan" => "Lüfter rechts".into(),
         "Front Fan" => "Lüfter vorne".into(),
         other => other.replace("Fan", "Lüfter"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mock;
+
+    fn battery(soc: f32) -> Option<Battery> {
+        let mut b = mock::snapshot().battery.unwrap();
+        b.soc_percent = soc;
+        Some(b)
+    }
+
+    #[test]
+    fn battery_filter_drops_a_single_zero_reading() {
+        let mut f = BatteryFilter::default();
+        let t = Instant::now();
+        assert_eq!(f.filter_at(battery(60.0), t).unwrap().soc_percent, 60.0);
+        // One poll reads 0 % (and 0 mAh full): keep 60 %
+        let mut zero = battery(0.0);
+        zero.as_mut().unwrap().full_mah = Some(0);
+        assert_eq!(f.filter_at(zero, t + Duration::from_secs(1)).unwrap().soc_percent, 60.0);
+        assert_eq!(f.filter_at(battery(0.0), t + Duration::from_secs(2)).unwrap().soc_percent, 60.0);
+        // Normal readings continue
+        assert_eq!(f.filter_at(battery(59.0), t + Duration::from_secs(3)).unwrap().soc_percent, 59.0);
+        // Battery missing for one poll
+        assert_eq!(f.filter_at(None, t + Duration::from_secs(4)).unwrap().soc_percent, 59.0);
+    }
+
+    #[test]
+    fn battery_filter_accepts_a_lasting_change() {
+        let mut f = BatteryFilter::default();
+        let t = Instant::now();
+        f.filter_at(battery(60.0), t);
+        for i in 1..=GLITCHES_MAX {
+            let s = Duration::from_secs(i as u64);
+            assert_eq!(f.filter_at(battery(20.0), t + s).unwrap().soc_percent, 60.0);
+        }
+        let s = Duration::from_secs(10);
+        assert_eq!(f.filter_at(battery(20.0), t + s).unwrap().soc_percent, 20.0);
+    }
+
+    #[test]
+    fn battery_filter_trusts_readings_after_a_gap() {
+        let mut f = BatteryFilter::default();
+        let t = Instant::now();
+        f.filter_at(battery(60.0), t);
+        // Woken up after hours of standby
+        let later = t + GLITCH_WINDOW + Duration::from_secs(3600);
+        assert_eq!(f.filter_at(battery(20.0), later).unwrap().soc_percent, 20.0);
     }
 }
