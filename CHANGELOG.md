@@ -3,6 +3,14 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Behoben
+- „Einmalig auf 100 % laden“ wirkte nicht: fw-ams schrieb das Ladelimit beim Einstecken des
+  Ladegeräts, nach dem Standby oder bei vermeintlicher Abweichung neu und löschte damit die
+  Freigabe im EC. Jetzt bleibt das Limit unangetastet, bis der Akku voll ist (spätestens 12 h);
+  nach Ab-/Anstecken oder Standby wird die Freigabe erneut gesendet (#5)
+
 ## [0.2.0] – 2026-11-12
 
 ### Neu

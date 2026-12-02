@@ -20,6 +20,11 @@ use ts_rs::TS;
 /// the limit is written again, at most this often
 const REWRITE_EVERY: Duration = Duration::from_secs(60);
 
+/// "Charge to 100 % once" ends at this state of charge, the limit is then written again
+const FULL_PERCENT: f32 = 99.0;
+/// ... or after this long, so a battery that never reports 100 % does not stay unlimited
+const FULL_ONCE_MAX: Duration = Duration::from_secs(12 * 3600);
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -63,6 +68,8 @@ pub struct ChargeControl {
     /// Unix ms of the last "charge to 100 % once"
     #[ts(type = "number | null")]
     pub full_once_ms: Option<u64>,
+    /// "Charge to 100 % once" is running: the limit is not written until the battery is full
+    pub full_once_active: bool,
     /// Upper limit the EC had before fw-ams changed it (restored when management stops)
     pub original_max: Option<u8>,
 }
@@ -88,6 +95,12 @@ pub struct ChargeController {
     last_ec: bool,
     /// Restoring the original failed; retried after reconnect or replug
     restore_failed: bool,
+    /// "Charge to 100 % once" running since, with the limit that was set when it started.
+    /// Writing the limit clears the EC's override flag, so no limit is written meanwhile.
+    full_once: Option<(Instant, Option<(u8, u8)>)>,
+    /// Charge limit writes (Set), for tests
+    #[cfg(test)]
+    limit_writes: u32,
 }
 
 impl ChargeController {
@@ -103,6 +116,7 @@ impl ChargeController {
                 current: ChargeParam::new(),
                 design_mah: None,
                 full_once_ms: None,
+                full_once_active: false,
                 original_max: original.charge_limit.map(|l| l.1),
             },
             original,
@@ -112,6 +126,9 @@ impl ChargeController {
             last_ac: None,
             last_ec: false,
             restore_failed: false,
+            full_once: None,
+            #[cfg(test)]
+            limit_writes: 0,
         }
     }
 
@@ -173,9 +190,25 @@ impl ChargeController {
 
         // Charge limit
         let want_limit = cfg.manage_charge_limit.then_some((cfg.charge_min, cfg.charge_max));
+        self.end_full_once_when_done(b.map(|b| b.soc_percent), want_limit);
         self.view.max.desired = want_limit.map(|l| l.1 as f32);
         self.view.min.desired = want_limit.map(|l| l.0 as f32);
-        if let Some((min, max)) = want_limit {
+        if let Some((min, max)) = want_limit.filter(|_| self.full_once.is_some()) {
+            // Charging to 100 % once: a write (replug, standby, reconnect) would clear the
+            // override, so send the override again instead
+            if ec_ok && self.sent_limit.is_none() {
+                let r = match ec {
+                    Some(ec) => ec.charge_limit_override(),
+                    None => Ok(()),
+                };
+                match &r {
+                    Ok(()) => log::info!("charge to 100 % once: override sent again"),
+                    Err(e) => log::warn!("charge limit override: {e}"),
+                }
+                self.sent_limit = Some((min, max));
+                self.last_limit_write = Some(Instant::now());
+            }
+        } else if let Some((min, max)) = want_limit {
             // The EC holds another upper limit than sent: it was reset behind our back
             let drifted = self.sent_limit.is_some_and(|(_, sent)| ec_limit.is_some_and(|(_, own)| own != sent))
                 && self.last_limit_write.is_none_or(|t| t.elapsed() >= REWRITE_EVERY);
@@ -196,6 +229,10 @@ impl ChargeController {
                 };
                 self.sent_limit = Some((min, max));
                 self.last_limit_write = Some(Instant::now());
+                #[cfg(test)]
+                {
+                    self.limit_writes += 1;
+                }
                 for (p, v) in [(&mut self.view.max, max), (&mut self.view.min, min)] {
                     p.sent = Some(v as f32);
                     p.error = r.as_ref().err().cloned();
@@ -292,8 +329,26 @@ impl ChargeController {
                 .ok_or("Kein EC-Zugriff")?
                 .charge_limit_override()?;
         }
+        log::info!("charge to 100 % once");
+        self.full_once = Some((Instant::now(), self.sent_limit));
         self.view.full_once_ms = Some(now_ms());
+        self.view.full_once_active = true;
         Ok(())
+    }
+
+    /// Ends "charge to 100 % once" when the battery is full, it ran too long, or the limit
+    /// setting changed; the next write then sets the normal limit again
+    fn end_full_once_when_done(&mut self, soc: Option<f32>, want_limit: Option<(u8, u8)>) {
+        let Some((since, limit)) = self.full_once else { return };
+        let full = soc.is_some_and(|p| p >= FULL_PERCENT);
+        let expired = since.elapsed() >= FULL_ONCE_MAX;
+        let changed = want_limit != limit;
+        if full || expired || changed {
+            log::info!("charge to 100 % once ended (full: {full}, expired: {expired}, limit changed: {changed})");
+            self.full_once = None;
+            self.view.full_once_active = false;
+            self.sent_limit = None;
+        }
     }
 
     /// Undo everything fw-ams wrote: the original charge limit goes back and the charge
@@ -321,6 +376,8 @@ impl ChargeController {
         done.push("Ladestrom ohne Limit".into());
         self.sent_limit = None;
         self.sent_current = None;
+        self.full_once = None;
+        self.view.full_once_active = false;
         for p in [&mut self.view.max, &mut self.view.min, &mut self.view.current] {
             p.desired = None;
             p.untrack();
@@ -390,6 +447,46 @@ mod tests {
         c.last_limit_write = Instant::now().checked_sub(REWRITE_EVERY);
         c.sync(None, &s, &managed(70));
         assert_eq!(c.sent_limit, None);
+    }
+
+    #[test]
+    fn full_once_is_not_undone_by_replug_or_standby() {
+        let mut c = ChargeController::new(true, None);
+        let mut s = mock::snapshot();
+        s.battery.as_mut().unwrap().soc_percent = 80.0;
+        c.sync(None, &s, &managed(80));
+        assert_eq!(c.limit_writes, 1);
+        c.full_once(None).unwrap();
+
+        // Unplug and plug the charger, then wake from standby: the override is sent again,
+        // the limit itself (which would clear the override) is not
+        s.charger.ac_present = false;
+        c.sync(None, &s, &managed(80));
+        s.charger.ac_present = true;
+        c.sync(None, &s, &managed(80));
+        c.resync();
+        c.sync(None, &s, &managed(80));
+        assert!(c.view().full_once_active);
+        assert_eq!(c.limit_writes, 1);
+        assert_eq!(c.sent_limit, Some((0, 80)));
+
+        // Full: the limit applies again
+        s.battery.as_mut().unwrap().soc_percent = 99.5;
+        c.sync(None, &s, &managed(80));
+        assert!(!c.view().full_once_active);
+        assert_eq!(c.limit_writes, 2);
+    }
+
+    #[test]
+    fn full_once_ends_when_the_limit_setting_changes() {
+        let mut c = ChargeController::new(true, None);
+        c.sync(None, &mock::snapshot(), &managed(80));
+        c.full_once(None).unwrap();
+        c.sync(None, &mock::snapshot(), &managed(80));
+        assert!(c.view().full_once_active);
+        c.sync(None, &mock::snapshot(), &managed(70));
+        assert!(!c.view().full_once_active);
+        assert_eq!(c.sent_limit, Some((0, 70)));
     }
 
     #[test]
