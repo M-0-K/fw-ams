@@ -15,6 +15,10 @@ current: ChargeParam, designMah: number | null,
  */
 fullOnceMs: number | null, 
 /**
+ * "Charge to 100 % once" is running: the limit is not written until the battery is full
+ */
+fullOnceActive: boolean, 
+/**
  * Upper limit the EC had before fw-ams changed it (restored when management stops)
  */
 originalMax: number | null, };

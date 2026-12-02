@@ -82,8 +82,14 @@ export default function BatteryCare({
               onCommit={(v) => save({ chargeMin: v })}
             />
           </Row>
-          <Row title="Einmalig auf 100 % laden" desc="Z. B. vor einer Reise. Beim nächsten Ladezyklus gilt das Limit wieder.">
-            <Button disabled={!charge?.available} onClick={() => run(chargeFullOnce, "Lädt diesmal bis 100 %")}>
+          <Row
+            title="Einmalig auf 100 % laden"
+            desc="Z. B. vor einer Reise. Sobald der Akku voll ist (spätestens nach 12 h), gilt das Limit wieder; Ab- und Anstecken unterbricht das nicht."
+          >
+            <Button
+              disabled={!charge?.available || charge.fullOnceActive}
+              onClick={() => run(chargeFullOnce, "Lädt diesmal bis 100 %")}
+            >
               Voll laden
             </Button>
           </Row>
@@ -144,9 +150,15 @@ export default function BatteryCare({
           {charge?.originalMax != null && (
             <p>Vor fw-ams: Laden bis {charge.originalMax} % – wird beim Ausschalten der Verwaltung wiederhergestellt.</p>
           )}
-          {charge?.fullOnceMs != null && (
-            <p>„Voll laden“ ausgelöst um {new Date(charge.fullOnceMs).toLocaleTimeString("de-DE")}.</p>
-          )}
+          {charge?.fullOnceMs != null &&
+            (charge.fullOnceActive ? (
+              <p>
+                Lädt seit {new Date(charge.fullOnceMs).toLocaleTimeString("de-DE")} einmalig bis 100 % – danach gilt das
+                Ladelimit wieder.
+              </p>
+            ) : (
+              <p>„Voll laden“ zuletzt ausgelöst um {new Date(charge.fullOnceMs).toLocaleTimeString("de-DE")}.</p>
+            ))}
         </div>
       </Card>
 
