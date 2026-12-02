@@ -26,6 +26,6 @@ chargeRate: number,
  */
 saver: boolean, saverPercent: number, 
 /**
- * Saver also switches the Windows power mode to "Beste Energieeffizienz"
+ * Saver also switches the Windows power mode to "best power efficiency"
  */
 saverPowerMode: boolean, };

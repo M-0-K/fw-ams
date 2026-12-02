@@ -35,10 +35,16 @@ impl AppState {
     pub fn commit_settings(&self, app: &AppHandle, settings: Settings) -> Result<Settings, String> {
         let settings = settings.sanitized();
         store::save(&self.paths.settings, &settings).map_err(|e| e.to_string())?;
-        let autostart_changed = self.settings.read().unwrap().autostart != settings.autostart;
+        let (autostart_changed, language_changed) = {
+            let old = self.settings.read().unwrap();
+            (old.autostart != settings.autostart, old.language != settings.language)
+        };
         *self.settings.write().unwrap() = settings.clone();
         if autostart_changed {
             apply_autostart(app, settings.autostart);
+        }
+        if language_changed {
+            apply_language(app, &settings);
         }
         // Lets the flyout and main window pick up e.g. the new theme right away
         let _ = app.emit("settings", &settings);
@@ -54,6 +60,14 @@ impl AppState {
             }
         }
     }
+}
+
+/// Switch all backend texts (notifications, tray, errors, card names) to the chosen language
+pub fn apply_language(app: &AppHandle, settings: &Settings) {
+    let lang = settings.language.resolve();
+    fw_ams_i18n::set(lang);
+    log::info!("language: {lang:?} ({:?})", settings.language);
+    crate::tray::relabel(app);
 }
 
 pub fn apply_autostart(app: &AppHandle, enabled: bool) {

@@ -5,6 +5,7 @@ pub mod mock;
 pub mod pawnio;
 
 use crate::family::Mailbox;
+use fw_ams_i18n::tr;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,10 +23,14 @@ pub enum SmuError {
 impl fmt::Display for SmuError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SmuError::DriverMissing(e) => write!(f, "PawnIO-Treiber nicht verfügbar: {e}"),
-            SmuError::ModuleMissing(e) => write!(f, "RyzenSMU-Modul fehlt: {e}"),
-            SmuError::Response(code) => write!(f, "SMU lehnt ab ({})", response_text(*code)),
-            SmuError::Timeout => write!(f, "SMU antwortet nicht (Timeout)"),
+            SmuError::DriverMissing(e) => {
+                f.write_str(&tr!("PawnIO-Treiber nicht verfügbar: {e}", "PawnIO driver not available: {e}"))
+            }
+            SmuError::ModuleMissing(e) => f.write_str(&tr!("RyzenSMU-Modul fehlt: {e}", "RyzenSMU module missing: {e}")),
+            SmuError::Response(code) => {
+                f.write_str(&tr!("SMU lehnt ab ({})", "SMU rejects ({})", response_text(*code)))
+            }
+            SmuError::Timeout => f.write_str(tr("SMU antwortet nicht (Timeout)", "SMU does not answer (timeout)")),
             SmuError::Io(e) => write!(f, "{e}"),
         }
     }
@@ -39,11 +44,11 @@ pub const SMU_OK: u32 = 0x01;
 pub fn response_text(code: u32) -> &'static str {
     match code {
         0x01 => "OK",
-        0xFC => "beschäftigt",
-        0xFD => "Voraussetzung fehlt",
-        0xFE => "unbekannter Befehl",
+        0xFC => tr("beschäftigt", "busy"),
+        0xFD => tr("Voraussetzung fehlt", "prerequisite missing"),
+        0xFE => tr("unbekannter Befehl", "unknown command"),
         0xFF => "fehlgeschlagen",
-        _ => "unbekannte Antwort",
+        _ => tr("unbekannte Antwort", "unknown answer"),
     }
 }
 

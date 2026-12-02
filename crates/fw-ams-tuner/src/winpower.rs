@@ -5,6 +5,7 @@
 //! Power plan values (max. frequency, boost, EPP) are written by the service.
 
 use crate::types::ParamId;
+use fw_ams_i18n::tr;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -22,10 +23,15 @@ pub enum PowerMode {
     Other,
 }
 
+fn no_plan_value() -> String {
+    tr!("kein Energieplan-Wert", "no power plan value")
+}
+
 #[cfg(windows)]
 mod imp {
-    use super::PowerMode;
+    use super::{no_plan_value, PowerMode};
     use crate::types::ParamId;
+    use fw_ams_i18n::tr;
     use windows_sys::core::GUID;
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::System::Power::{
@@ -98,7 +104,7 @@ mod imp {
         // SAFETY: GUID pointer is valid for the call
         match unsafe { power_set_active_overlay(&g) } {
             0 => Ok(()),
-            e => Err(format!("Energiemodus nicht gesetzt (Fehler {e})")),
+            e => Err(tr!("Energiemodus nicht gesetzt (Fehler {e})", "Power mode not set (error {e})")),
         }
     }
 
@@ -129,7 +135,7 @@ mod imp {
         // SAFETY: Windows allocates the GUID, freed with LocalFree below
         let e = unsafe { PowerGetActiveScheme(std::ptr::null_mut(), &mut scheme) };
         if e != 0 || scheme.is_null() {
-            return Err(format!("Aktiver Energieplan nicht lesbar (Fehler {e})"));
+            return Err(tr!("Aktiver Energieplan nicht lesbar (Fehler {e})", "Active power plan not readable (error {e})"));
         }
         let r = f(scheme);
         unsafe { LocalFree(scheme as _) };
@@ -137,7 +143,7 @@ mod imp {
     }
 
     pub fn read_plan(id: ParamId, ac: bool) -> Result<f32, String> {
-        let s = setting(id).ok_or("kein Energieplan-Wert")?;
+        let s = setting(id).ok_or_else(no_plan_value)?;
         with_scheme(|scheme| {
             let (sub, set) = (GUID::from_u128(SUB_PROCESSOR), GUID::from_u128(s));
             let mut v = 0u32;
@@ -152,13 +158,13 @@ mod imp {
             if e == 0 {
                 Ok(v as f32)
             } else {
-                Err(format!("Energieplan-Wert nicht lesbar (Fehler {e})"))
+                Err(tr!("Energieplan-Wert nicht lesbar (Fehler {e})", "Power plan value not readable (error {e})"))
             }
         })
     }
 
     pub fn write_plan(id: ParamId, ac: bool, value: f32) -> Result<(), String> {
-        let s = setting(id).ok_or("kein Energieplan-Wert")?;
+        let s = setting(id).ok_or_else(no_plan_value)?;
         with_scheme(|scheme| {
             let (sub, set) = (GUID::from_u128(SUB_PROCESSOR), GUID::from_u128(s));
             let v = value.round().max(0.0) as u32;
@@ -171,12 +177,15 @@ mod imp {
                 }
             };
             if e != 0 {
-                return Err(format!("Energieplan-Wert nicht geschrieben (Fehler {e}, Admin-Rechte?)"));
+                return Err(tr!(
+                    "Energieplan-Wert nicht geschrieben (Fehler {e}, Admin-Rechte?)",
+                    "Power plan value not written (error {e}, admin rights?)"
+                ));
             }
             // Re-activating the scheme makes Windows pick up the new value
             let e = unsafe { PowerSetActiveScheme(std::ptr::null_mut(), scheme) };
             if e != 0 {
-                return Err(format!("Energieplan nicht neu aktiviert (Fehler {e})"));
+                return Err(tr!("Energieplan nicht neu aktiviert (Fehler {e})", "Power plan not re-activated (error {e})"));
             }
             Ok(())
         })
@@ -187,21 +196,22 @@ mod imp {
 mod imp {
     use super::PowerMode;
     use crate::types::ParamId;
+    use fw_ams_i18n::tr;
 
     pub fn power_mode() -> Option<PowerMode> {
         None
     }
     pub fn set_power_mode(_: PowerMode) -> Result<(), String> {
-        Err("Nur unter Windows verfügbar".into())
+        Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
     }
     pub fn on_ac() -> Option<bool> {
         None
     }
     pub fn read_plan(_: ParamId, _: bool) -> Result<f32, String> {
-        Err("Nur unter Windows verfügbar".into())
+        Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
     }
     pub fn write_plan(_: ParamId, _: bool, _: f32) -> Result<(), String> {
-        Err("Nur unter Windows verfügbar".into())
+        Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
     }
 }
 
@@ -236,7 +246,7 @@ impl PowerPlan for MockPowerPlan {
             ParamId::MaxFreqMhz => 0.0,
             ParamId::Boost => 2.0,
             ParamId::Epp => if ac { 33.0 } else { 50.0 },
-            _ => return Err("kein Energieplan-Wert".into()),
+            _ => return Err(no_plan_value()),
         };
         Ok(*self.values.get(&(id, ac)).unwrap_or(&default))
     }

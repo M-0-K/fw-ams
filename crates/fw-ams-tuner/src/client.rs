@@ -7,6 +7,7 @@
 //! worker threads (the app polls once per second).
 
 use crate::protocol::{Request, Response, PIPE_NAME, SERVICE_NAME};
+use fw_ams_i18n::tr;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::sync::mpsc;
@@ -34,9 +35,15 @@ pub enum ClientError {
 impl std::fmt::Display for ClientError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ClientError::NotRunning => write!(f, "Dienst nicht erreichbar"),
-            ClientError::AccessDenied => write!(f, "Kein Zugriff auf den Dienst (anderer Benutzer?)"),
-            ClientError::Timeout => write!(f, "Dienst antwortet nicht (Zeitüberschreitung)"),
+            ClientError::NotRunning => f.write_str(tr("Dienst nicht erreichbar", "Service not reachable")),
+            ClientError::AccessDenied => f.write_str(tr(
+                "Kein Zugriff auf den Dienst (anderer Benutzer?)",
+                "No access to the service (other user?)",
+            )),
+            ClientError::Timeout => f.write_str(tr(
+                "Dienst antwortet nicht (Zeitüberschreitung)",
+                "Service does not answer (timeout)",
+            )),
             ClientError::Io(e) => write!(f, "{e}"),
         }
     }
@@ -118,7 +125,7 @@ fn exchange(pipe: &str, req: &Request) -> Result<Response, ClientError> {
     reader
         .read_line(&mut answer)
         .map_err(|e| ClientError::Io(e.to_string()))?;
-    serde_json::from_str(&answer).map_err(|e| ClientError::Io(format!("Ungültige Antwort: {e}")))
+    serde_json::from_str(&answer).map_err(|e| ClientError::Io(tr!("Ungültige Antwort: {e}", "Invalid answer: {e}")))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -217,13 +224,13 @@ pub fn run_elevated(exe: &Path, args: &str) -> Result<u32, String> {
         if ShellExecuteExW(&mut info) == 0 {
             let e = GetLastError();
             return Err(if e == ERROR_CANCELLED {
-                "Abgebrochen (UAC-Abfrage abgelehnt)".into()
+                tr!("Abgebrochen (UAC-Abfrage abgelehnt)", "Cancelled (UAC prompt declined)")
             } else {
-                format!("Start fehlgeschlagen (Fehler {e})")
+                tr!("Start fehlgeschlagen (Fehler {e})", "Start failed (error {e})")
             });
         }
         if info.hProcess.is_null() {
-            return Err("Kein Prozess gestartet".into());
+            return Err(tr!("Kein Prozess gestartet", "No process started"));
         }
         WaitForSingleObject(info.hProcess, INFINITE);
         let mut code = 0u32;

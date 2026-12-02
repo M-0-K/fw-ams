@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { tr } from "../i18n";
 
 export function Card({
   title,
@@ -60,7 +61,7 @@ export function Button({
 export function ConfirmButton({
   children,
   question,
-  confirmLabel = "Ja",
+  confirmLabel,
   onConfirm,
   disabled,
   variant = "default",
@@ -97,9 +98,9 @@ export function ConfirmButton({
           onConfirm();
         }}
       >
-        {confirmLabel}
+        {confirmLabel ?? tr("Ja", "Yes")}
       </Button>
-      <Button onClick={() => setAsking(false)}>Abbrechen</Button>
+      <Button onClick={() => setAsking(false)}>{tr("Abbrechen", "Cancel")}</Button>
     </span>
   );
 }

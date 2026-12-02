@@ -6,6 +6,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+fw-ams-i18n.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true

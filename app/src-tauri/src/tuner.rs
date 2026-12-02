@@ -5,6 +5,7 @@ use fw_ams_core::model::{ChargeState, Snapshot};
 use fw_ams_tuner::oscpu::{self, OsCpuMonitor};
 use fw_ams_tuner::protocol::{Request, Response};
 use fw_ams_tuner::winpower::{self, PowerMode};
+use fw_ams_i18n::{tr, Lang};
 use fw_ams_tuner::{now_ms, Availability, Engine, OsCpuTelemetry, TunerConfig, TunerState};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -81,6 +82,8 @@ pub struct Tuner {
     latest: Mutex<Option<TunerView>>,
     service_exe: Option<PathBuf>,
     module: Option<PathBuf>,
+    /// Language the service was told last; `None` = not yet (service not reachable)
+    lang_sent: Mutex<Option<Lang>>,
 }
 
 impl Tuner {
@@ -100,6 +103,27 @@ impl Tuner {
             latest: Mutex::new(None),
             service_exe,
             module,
+            lang_sent: Mutex::new(None),
+        }
+    }
+
+    /// Tell the service the UI language when it changed or the service (re)appeared, so its
+    /// event log and errors use it. The in-app mock engine shares the app's language.
+    fn sync_language(&self) {
+        if !matches!(self.backend, Backend::Service) {
+            return;
+        }
+        let lang = fw_ams_i18n::lang();
+        let mut sent = self.lang_sent.lock().unwrap();
+        if *sent == Some(lang) {
+            return;
+        }
+        #[cfg(windows)]
+        {
+            // Any answer counts, also an error from an older service that does not know the request
+            if fw_ams_tuner::client::request(&Request::SetLanguage { lang }).is_ok() {
+                *sent = Some(lang);
+            }
         }
     }
 
@@ -108,7 +132,7 @@ impl Tuner {
             Backend::Mock { engine, .. } => {
                 let mut e = engine.lock().unwrap();
                 match req {
-                    Request::GetState | Request::PmDump => {}
+                    Request::GetState | Request::PmDump | Request::SetLanguage { .. } => {}
                     Request::SetConfig { config } => e.set_config(config),
                     Request::SetSaver { active } => e.set_saver(active),
                     Request::Reset => e.reset(),
@@ -178,7 +202,12 @@ impl Tuner {
                 (e.state(), oscpu::mock_sample(t, 16))
             }
             Backend::Service => {
-                let state = service_request(Request::GetState).unwrap_or_else(|e| self.unavailable(e));
+                self.sync_language();
+                let state = service_request(Request::GetState).unwrap_or_else(|e| {
+                    // Tell it the language again once it is back (e.g. after a restart)
+                    *self.lang_sent.lock().unwrap() = None;
+                    self.unavailable(e)
+                });
                 let os = self.os.lock().unwrap().as_mut().map(|m| m.sample()).unwrap_or_default();
                 (state, os)
             }
@@ -199,18 +228,25 @@ impl Tuner {
         if !cfg!(windows) {
             return TunerState::unavailable(
                 Availability::PlatformUnsupported,
-                "CPU-Tuning ist bisher nur unter Windows verfügbar.",
+                tr("CPU-Tuning ist bisher nur unter Windows verfügbar.", "CPU tuning is only available on Windows so far."),
             );
         }
         let setup = self.setup();
         if !setup.service_installed {
             TunerState::unavailable(
                 Availability::NotInstalled,
-                "Der fw-ams-Hilfsdienst ist nicht installiert. Er wird für Powerlimits, \
-                 Temperaturgrenze und Curve Optimizer benötigt.",
+                tr(
+                    "Der fw-ams-Hilfsdienst ist nicht installiert. Er wird für Powerlimits, \
+                     Temperaturgrenze und Curve Optimizer benötigt.",
+                    "The fw-ams helper service is not installed. It is needed for power limits, \
+                     the temperature limit and the Curve Optimizer.",
+                ),
             )
         } else {
-            TunerState::unavailable(Availability::ServiceStopped, format!("Hilfsdienst nicht erreichbar: {error}"))
+            TunerState::unavailable(
+                Availability::ServiceStopped,
+                tr!("Hilfsdienst nicht erreichbar: {error}", "Helper service not reachable: {error}"),
+            )
         }
     }
 
@@ -222,7 +258,12 @@ impl Tuner {
                 .service_exe
                 .as_ref()
                 .filter(|p| p.is_file())
-                .ok_or("fw-ams-service.exe nicht gefunden (Entwicklung: cargo build -p fw-ams-service)")?;
+                .ok_or_else(|| {
+                    tr!(
+                        "fw-ams-service.exe nicht gefunden (Entwicklung: cargo build -p fw-ams-service)",
+                        "fw-ams-service.exe not found (development: cargo build -p fw-ams-service)"
+                    )
+                })?;
             let mut args = String::from("install");
             if let Some(sid) = fw_ams_tuner::client::current_user_sid() {
                 args.push_str(&format!(" --user-sid {sid}"));
@@ -232,14 +273,15 @@ impl Tuner {
             }
             match fw_ams_tuner::client::run_elevated(exe, &args)? {
                 0 => Ok(()),
-                code => Err(format!(
-                    "Installation fehlgeschlagen (Code {code}), Details in %ProgramData%\\fw-ams\\service.log"
+                code => Err(tr!(
+                    "Installation fehlgeschlagen (Code {code}), Details in %ProgramData%\\fw-ams\\service.log",
+                    "Installation failed (code {code}), details in %ProgramData%\\fw-ams\\service.log"
                 )),
             }
         }
         #[cfg(not(windows))]
         {
-            Err("Nur unter Windows verfügbar".into())
+            Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
         }
     }
 
@@ -252,17 +294,17 @@ impl Tuner {
                 .service_exe
                 .as_ref()
                 .filter(|p| p.is_file())
-                .ok_or("fw-ams-service.exe nicht gefunden")?;
+                .ok_or_else(|| tr!("fw-ams-service.exe nicht gefunden", "fw-ams-service.exe not found"))?;
             let args = if purge { "uninstall --purge" } else { "uninstall" };
             match fw_ams_tuner::client::run_elevated(exe, args)? {
                 0 => Ok(()),
-                code => Err(format!("Deinstallation fehlgeschlagen (Code {code})")),
+                code => Err(tr!("Deinstallation fehlgeschlagen (Code {code})", "Uninstall failed (code {code})")),
             }
         }
         #[cfg(not(windows))]
         {
             let _ = purge;
-            Err("Nur unter Windows verfügbar".into())
+            Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
         }
     }
 
@@ -276,13 +318,13 @@ fn service_request(req: Request) -> Result<TunerState, String> {
     match fw_ams_tuner::client::request(&req).map_err(|e| e.to_string())? {
         Response::State { state } => Ok(*state),
         Response::Error { message } => Err(message),
-        Response::PmDump { .. } => Err("unerwartete Antwort".into()),
+        Response::PmDump { .. } => Err(tr!("unerwartete Antwort", "unexpected answer")),
     }
 }
 
 #[cfg(not(windows))]
 fn service_request(_req: Request) -> Result<TunerState, String> {
-    Err("Nur unter Windows verfügbar".into())
+    Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
 }
 
 /// Append and drop what is older than [`HISTORY_MS`] (by time, not count: after standby the

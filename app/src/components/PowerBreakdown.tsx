@@ -1,5 +1,6 @@
 import type { HistorySample } from "../bindings/HistorySample";
 import { num } from "../format";
+import { tr } from "../i18n";
 
 type Segment = { label: string; value: number; color: string; note: string };
 
@@ -8,31 +9,47 @@ type Segment = { label: string; value: number; color: string; note: string };
  * labeled in the legend (never color alone). Only shows what is actually measured.
  */
 export default function PowerBreakdown({ sample }: { sample: HistorySample | null }) {
-  if (!sample) return <div className="text-sm text-slate-400">Sammle Daten…</div>;
+  if (!sample) return <div className="text-sm text-slate-400">{tr("Sammle Daten…", "Collecting data…")}</div>;
   const { systemW, apuW, coresW, chargeW } = sample;
 
   const segments: Segment[] = [];
   if (apuW !== null) {
     if (coresW !== null && coresW <= apuW) {
-      segments.push({ label: "CPU-Kerne", value: coresW, color: "var(--series-1)", note: "Summe der Kernleistungen (SMU)" });
       segments.push({
-        label: "Grafik, SoC, Speichercontroller",
+        label: tr("CPU-Kerne", "CPU cores"),
+        value: coresW,
+        color: "var(--series-1)",
+        note: tr("Summe der Kernleistungen (SMU)", "Sum of the core powers (SMU)"),
+      });
+      segments.push({
+        label: tr("Grafik, SoC, Speichercontroller", "Graphics, SoC, memory controller"),
         value: apuW - coresW,
         color: "var(--series-2)",
-        note: "APU-Leistung minus Kerne",
+        note: tr("APU-Leistung minus Kerne", "APU power minus cores"),
       });
     } else {
-      segments.push({ label: "APU (CPU + Grafik + SoC)", value: apuW, color: "var(--series-1)", note: "PPT-Fast-Ist-Wert der SMU" });
+      segments.push({
+        label: tr("APU (CPU + Grafik + SoC)", "APU (CPU + graphics + SoC)"),
+        value: apuW,
+        color: "var(--series-1)",
+        note: tr("PPT-Fast-Ist-Wert der SMU", "PPT fast actual value of the SMU"),
+      });
     }
   }
   if (systemW !== null) {
     const rest = systemW - (apuW ?? 0);
     if (rest > 0) {
       segments.push({
-        label: apuW !== null ? "Rest: Display, RAM, SSD, WLAN, Wandler" : "Gesamtsystem",
+        label:
+          apuW !== null
+            ? tr("Rest: Display, RAM, SSD, WLAN, Wandler", "Rest: display, RAM, SSD, Wi-Fi, converters")
+            : tr("Gesamtsystem", "Whole system"),
         value: rest,
         color: "var(--series-3)",
-        note: apuW !== null ? "Akku-Entladeleistung minus APU" : "Akku-Entladeleistung",
+        note:
+          apuW !== null
+            ? tr("Akku-Entladeleistung minus APU", "Battery discharge power minus APU")
+            : tr("Akku-Entladeleistung", "Battery discharge power"),
       });
     }
   }
@@ -43,10 +60,16 @@ export default function PowerBreakdown({ sample }: { sample: HistorySample | nul
       <div className="mb-3 flex items-baseline gap-3">
         <span className="text-3xl font-semibold tabular-nums">{num(total, 1, "W")}</span>
         <span className="text-sm text-slate-500">
-          {systemW !== null ? "Gesamtsystem (Akku-Entladung)" : "APU – Gesamtsystem nur im Akkubetrieb messbar"}
+          {systemW !== null
+            ? tr("Gesamtsystem (Akku-Entladung)", "Whole system (battery discharge)")
+            : tr("APU – Gesamtsystem nur im Akkubetrieb messbar", "APU – whole system only measurable on battery")}
         </span>
       </div>
-      <div className="flex h-6 w-full gap-0.5 overflow-hidden rounded-md bg-slate-100 dark:bg-slate-800" role="img" aria-label="Leistungsaufteilung">
+      <div
+        className="flex h-6 w-full gap-0.5 overflow-hidden rounded-md bg-slate-100 dark:bg-slate-800"
+        role="img"
+        aria-label={tr("Leistungsaufteilung", "Power breakdown")}
+      >
         {segments.map((s) => (
           <div
             key={s.label}
@@ -72,11 +95,11 @@ export default function PowerBreakdown({ sample }: { sample: HistorySample | nul
         ))}
         {chargeW !== null && (
           <li className="flex justify-between text-slate-500">
-            <span>Ladeleistung in den Akku (zusätzlich vom Netzteil)</span>
+            <span>{tr("Ladeleistung in den Akku (zusätzlich vom Netzteil)", "Charge power into the battery (extra from the charger)")}</span>
             <span className="tabular-nums">{num(chargeW, 1, "W")}</span>
           </li>
         )}
-        {segments.length === 0 && <li className="text-slate-400">Keine Leistungsdaten verfügbar.</li>}
+        {segments.length === 0 && <li className="text-slate-400">{tr("Keine Leistungsdaten verfügbar.", "No power data available.")}</li>}
       </ul>
     </div>
   );

@@ -175,7 +175,7 @@ fn handle_client(file: &std::fs::File, engine: &Mutex<Engine>) -> std::io::Resul
     let response = match serde_json::from_str::<Request>(&line) {
         Ok(req) => process(req, engine),
         Err(e) => Response::Error {
-            message: format!("Ungültige Anfrage: {e}"),
+            message: fw_ams_i18n::tr!("Ungültige Anfrage: {e}", "Invalid request: {e}"),
         },
     };
     let mut out = serde_json::to_string(&response)?;
@@ -191,6 +191,7 @@ fn process(req: Request, engine: &Mutex<Engine>) -> Response {
         Request::SetConfig { config } => e.set_config(config),
         Request::SetSaver { active } => e.set_saver(active),
         Request::Reset => e.reset(),
+        Request::SetLanguage { lang } => fw_ams_i18n::set(lang),
         Request::PmDump => {
             return match e.pm_dump() {
                 Ok((version, data)) => Response::PmDump { version, data },
