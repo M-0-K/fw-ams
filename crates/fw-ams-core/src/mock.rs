@@ -152,7 +152,10 @@ pub fn snapshot() -> Snapshot {
         access: AccessStatus {
             is_framework: true,
             ec: EcState::Mock,
-            hint: Some("Mock-Daten (aufgezeichnet auf einem Framework Laptop 13 AMD AI 300)".into()),
+            hint: Some(fw_ams_i18n::tr!(
+                "Mock-Daten (aufgezeichnet auf einem Framework Laptop 13 AMD AI 300)",
+                "Mock data (recorded on a Framework Laptop 13 AMD AI 300)"
+            )),
         },
         charger: build_charger(power.ac_present, &ports),
         battery,

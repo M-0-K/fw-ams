@@ -20,6 +20,7 @@ use crate::pm_table;
 use crate::smu::{format_smu_version, SmuBackend, SmuError};
 use crate::types::*;
 use crate::winpower::PowerPlan;
+use fw_ams_i18n::tr;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -102,8 +103,8 @@ pub fn boot_id() -> u64 {
 
 fn source_label(src: PowerSource) -> &'static str {
     match src {
-        PowerSource::Ac => "Netzteil",
-        PowerSource::Battery => "Akku",
+        PowerSource::Ac => tr("Netzteil", "AC"),
+        PowerSource::Battery => tr("Akku", "battery"),
     }
 }
 
@@ -143,13 +144,13 @@ pub fn restore_plan_originals(dir: &Path, plan: &mut dyn PowerPlan) -> Result<us
 
 fn label(id: ParamId) -> &'static str {
     match id {
-        ParamId::StapmW => "STAPM-Limit",
+        ParamId::StapmW => tr("STAPM-Limit", "STAPM limit"),
         ParamId::FastW => "PPT Fast",
         ParamId::SlowW => "PPT Slow",
-        ParamId::TctlC => "Tctl-Grenze",
+        ParamId::TctlC => tr("Tctl-Grenze", "Tctl limit"),
         ParamId::CoAll => "Curve Optimizer",
-        ParamId::MaxFreqMhz => "Max. Takt",
-        ParamId::Boost => "Boost-Modus",
+        ParamId::MaxFreqMhz => tr("Max. Takt", "Max. clock"),
+        ParamId::Boost => tr("Boost-Modus", "Boost mode"),
         ParamId::Epp => "EPP",
     }
 }
@@ -159,7 +160,7 @@ fn fmt_value(id: ParamId, v: f32) -> String {
         ParamId::StapmW | ParamId::FastW | ParamId::SlowW => format!("{v:.1} W"),
         ParamId::TctlC => format!("{v:.0} °C"),
         ParamId::CoAll => format!("{v:+.0}"),
-        ParamId::MaxFreqMhz if v == 0.0 => "unbegrenzt".into(),
+        ParamId::MaxFreqMhz if v == 0.0 => tr!("unbegrenzt", "unlimited"),
         ParamId::MaxFreqMhz => format!("{v:.0} MHz"),
         ParamId::Epp => format!("{v:.0} %"),
         ParamId::Boost => format!("{v:.0}"),
@@ -252,14 +253,16 @@ impl Engine {
             EventKind::Info,
             None,
             match e.availability {
-                Availability::Ready => format!(
+                Availability::Ready => tr!(
                     "Tuner gestartet: {} ({:?}), SMU {}",
+                    "Tuner started: {} ({:?}), SMU {}",
                     e.cpu.as_ref().map(|c| c.name.as_str()).unwrap_or("?"),
                     family,
                     e.cpu.as_ref().and_then(|c| c.smu_version.clone()).unwrap_or_default()
                 ),
-                _ => format!(
+                _ => tr!(
                     "Tuner gestartet ohne SMU-Zugriff: {}",
+                    "Tuner started without SMU access: {}",
                     e.message.clone().unwrap_or_default()
                 ),
             },
@@ -270,7 +273,7 @@ impl Engine {
     /// Mark the engine as simulated
     pub fn set_mock(&mut self) {
         self.availability = Availability::Mock;
-        self.message = Some("Simulierte Hardware (--mock)".into());
+        self.message = Some(tr!("Simulierte Hardware (--mock)", "Simulated hardware (--mock)"));
     }
 
     /// Load the stored config and apply it. Call once after `new`.
@@ -373,7 +376,8 @@ impl Engine {
         for rt in self.rt.values_mut() {
             rt.attempts = 0;
         }
-        self.event(EventKind::Info, None, format!("Profil „{}“ übernommen", slot_label(self.active_slot())));
+        let slot = slot_label(self.active_slot());
+        self.event(EventKind::Info, None, tr!("Profil „{slot}“ übernommen", "Profile \"{slot}\" applied"));
         self.apply_active();
     }
 
@@ -384,9 +388,12 @@ impl Engine {
                 EventKind::Info,
                 None,
                 if active {
-                    "Energiesparmodus aktiv – Sparprofil wird angewendet".into()
+                    tr!(
+                        "Energiesparmodus aktiv – Sparprofil wird angewendet",
+                        "Power saver active – applying the saver profile"
+                    )
                 } else {
-                    "Energiesparmodus beendet".into()
+                    tr!("Energiesparmodus beendet", "Power saver ended")
                 },
             );
             self.apply_active();
@@ -399,7 +406,7 @@ impl Engine {
         self.config.dc = TuneProfile::default();
         self.config.saver = TuneProfile::default();
         self.persist_config();
-        self.event(EventKind::Info, None, "Alle Werte auf Standard zurückgesetzt".into());
+        self.event(EventKind::Info, None, tr!("Alle Werte auf Standard zurückgesetzt", "All values reset to default"));
         self.apply_active();
         // Anything left over, e.g. written by an older version for a profile now inactive
         self.restore_plan();
@@ -409,7 +416,7 @@ impl Engine {
     pub fn pm_dump(&mut self) -> Result<(u32, Vec<u8>), SmuError> {
         match self.smu.as_mut() {
             Some(s) => s.pm_table(),
-            None => Err(SmuError::DriverMissing("kein SMU-Zugriff".into())),
+            None => Err(SmuError::DriverMissing(tr!("kein SMU-Zugriff", "no SMU access"))),
         }
     }
 
@@ -421,9 +428,14 @@ impl Engine {
                 self.event(
                     EventKind::Info,
                     None,
-                    format!(
+                    tr!(
                         "{} – Profil „{}“ wird angewendet",
-                        if ac { "Netzteil angeschlossen" } else { "Akkubetrieb" },
+                        "{} – applying profile \"{}\"",
+                        if ac {
+                            tr("Netzteil angeschlossen", "Charger connected")
+                        } else {
+                            tr("Akkubetrieb", "On battery")
+                        },
                         slot_label(self.active_slot())
                     ),
                 );
@@ -500,7 +512,10 @@ impl Engine {
                 self.set_state(id, |s| {
                     s.desired = desired;
                     s.status = ParamStatus::Pending;
-                    s.error = Some("Nach Neustart nicht automatisch angewendet – zum Aktivieren übernehmen".into());
+                    s.error = Some(tr!(
+                        "Nach Neustart nicht automatisch angewendet – zum Aktivieren übernehmen",
+                        "Not applied automatically after restart – apply to activate"
+                    ));
                 });
                 continue;
             }
@@ -600,7 +615,7 @@ impl Engine {
                 Ok(()) => self.event(
                     EventKind::Info,
                     Some(id),
-                    format!("{what} auf Windows-Wert {} zurückgesetzt", fmt_value(id, v)),
+                    tr!("{what} auf Windows-Wert {} zurückgesetzt", "{what} reset to Windows value {}", fmt_value(id, v)),
                 ),
                 Err(e) => self.event(EventKind::Error, Some(id), format!("{what}: {e}")),
             }
@@ -620,7 +635,7 @@ impl Engine {
                     .send(mb, msg, [encode_arg(id, v), 0, 0, 0, 0, 0])
                     .map(|_| ())
                     .map_err(|e| e.to_string()),
-                _ => Err("Kein SMU-Zugriff".into()),
+                _ => Err(tr!("Kein SMU-Zugriff", "No SMU access")),
             }
         } else {
             self.plan_write(id, self.power_source, v)
@@ -709,8 +724,9 @@ impl Engine {
                     self.event(
                         EventKind::Overridden,
                         Some(id),
-                        format!(
+                        tr!(
                             "{} von Firmware auf {} gesetzt → {} wiederhergestellt",
+                            "{} set to {} by firmware → {} restored",
                             label(id),
                             fmt_value(id, a),
                             fmt_value(id, sent)
@@ -725,7 +741,7 @@ impl Engine {
                     self.event(
                         EventKind::Overridden,
                         Some(id),
-                        format!("{} von Firmware auf {} gesetzt", label(id), fmt_value(id, a)),
+                        tr!("{} von Firmware auf {} gesetzt", "{} set to {} by firmware", label(id), fmt_value(id, a)),
                     );
                 }
             } else if rt.attempts < 2 {
@@ -733,12 +749,22 @@ impl Engine {
             } else if st.status != ParamStatus::Limited {
                 self.set_state(id, |s| {
                     s.status = ParamStatus::Limited;
-                    s.error = Some(format!("Hardware hält {} (BIOS-/Firmware-Grenze)", fmt_value(id, a)));
+                    s.error = Some(tr!(
+                        "Hardware hält {} (BIOS-/Firmware-Grenze)",
+                        "Hardware holds {} (BIOS/firmware limit)",
+                        fmt_value(id, a)
+                    ));
                 });
                 self.event(
                     EventKind::Warning,
                     Some(id),
-                    format!("{}: {} angefordert, Hardware bleibt bei {}", label(id), fmt_value(id, sent), fmt_value(id, a)),
+                    tr!(
+                        "{}: {} angefordert, Hardware bleibt bei {}",
+                        "{}: {} requested, hardware stays at {}",
+                        label(id),
+                        fmt_value(id, sent),
+                        fmt_value(id, a)
+                    ),
                 );
             } else if rt.last_write.is_some_and(|t| t.elapsed() > LIMITED_RETRY) {
                 self.rt.get_mut(&id).unwrap().attempts = 1;
@@ -770,7 +796,7 @@ impl Engine {
                 if let Some(dir) = &self.store {
                     let _ = std::fs::remove_file(dir.join(CO_MARKER));
                 }
-                self.event(EventKind::Info, Some(ParamId::CoAll), "Curve Optimizer läuft stabil".into());
+                self.event(EventKind::Info, Some(ParamId::CoAll), tr!("Curve Optimizer läuft stabil", "Curve Optimizer runs stable"));
             } else {
                 self.co_trial = CoTrial::Running { seconds: left.as_secs() as u32 };
             }
@@ -859,9 +885,9 @@ impl Engine {
 
 fn slot_label(slot: ProfileSlot) -> &'static str {
     match slot {
-        ProfileSlot::Ac => "Netzteil",
-        ProfileSlot::Dc => "Akku",
-        ProfileSlot::Saver => "Energiesparen",
+        ProfileSlot::Ac => tr("Netzteil", "AC"),
+        ProfileSlot::Dc => tr("Akku", "Battery"),
+        ProfileSlot::Saver => tr("Energiesparen", "Power saver"),
     }
 }
 

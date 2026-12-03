@@ -8,6 +8,7 @@ import type { Snapshot } from "./bindings/Snapshot";
 import { cardStyle, chargeStateLabel, num, signed } from "./format";
 import { describe, flow, isSilent, slotRows } from "./slots";
 import { useTheme } from "./theme";
+import { tr, useLang } from "./i18n";
 
 const WIDTH = 400;
 
@@ -21,7 +22,7 @@ function Tile({ slot, port }: { slot?: Slot; port?: PdPort }) {
   return (
     <button
       onClick={() => invoke("show_main", { slot: slot.number })}
-      title={warn?.message ?? `${slot.location.label}: ${slot.card.name}${silent ? " (gemerkt)" : ""}`}
+      title={warn?.message ?? `${slot.location.label}: ${slot.card.name}${silent ? tr(" (gemerkt)", " (remembered)") : ""}`}
       className={`flex min-w-0 flex-col gap-1 rounded-xl border p-2 text-left transition hover:brightness-95 dark:hover:brightness-110 ${
         warn
           ? "border-red-400 bg-red-50 dark:border-red-700 dark:bg-red-950"
@@ -80,22 +81,28 @@ function Content({ s }: { s: Snapshot }) {
         <div className="text-3xl font-bold tabular-nums">{b ? `${Math.round(b.socPercent)}%` : "—"}</div>
         <div className="flex-1 text-sm">
           <div className="font-medium">
-            {b ? chargeStateLabel[b.state] : "kein Akku"}
+            {b ? chargeStateLabel[b.state] : tr("kein Akku", "no battery")}
             {b?.chargeLimitPercent != null && b.chargeLimitPercent < 100 && (
               <span className="text-slate-500"> · Limit {b.chargeLimitPercent} %</span>
             )}
           </div>
-          <div className="text-slate-500 tabular-nums">Akku {signed(b?.powerW ?? null, 1, "W")}</div>
+          <div className="text-slate-500 tabular-nums">
+            {tr("Akku", "Battery")} {signed(b?.powerW ?? null, 1, "W")}
+          </div>
         </div>
         <div className="text-right text-xs tabular-nums">
-          <div className="text-emerald-600 dark:text-emerald-400">↓ rein {num(totalIn, 0, "W")}</div>
-          <div className="text-sky-600 dark:text-sky-400">↑ raus ≤ {num(totalOut, 1, "W")}</div>
+          <div className="text-emerald-600 dark:text-emerald-400">
+            ↓ {tr("rein", "in")} {num(totalIn, 0, "W")}
+          </div>
+          <div className="text-sky-600 dark:text-sky-400">
+            ↑ {tr("raus", "out")} ≤ {num(totalOut, 1, "W")}
+          </div>
         </div>
       </div>
 
       {/* Slots as they sit in the chassis: left side, body, right side */}
       <div className="py-3">
-        <div className="mb-1 text-center text-[10px] uppercase tracking-widest text-slate-400">hinten</div>
+        <div className="mb-1 text-center text-[10px] uppercase tracking-widest text-slate-400">{tr("hinten", "rear")}</div>
         <div className="grid grid-cols-[1fr_28px_1fr] gap-x-1 gap-y-2">
           {rows.map((row, i) => (
             <div key={row.position} className="contents">
@@ -109,17 +116,17 @@ function Content({ s }: { s: Snapshot }) {
             </div>
           ))}
         </div>
-        <div className="mt-1 text-center text-[10px] uppercase tracking-widest text-slate-400">vorne</div>
+        <div className="mt-1 text-center text-[10px] uppercase tracking-widest text-slate-400">{tr("vorne", "front")}</div>
       </div>
 
       <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs text-slate-500 dark:border-slate-800">
         <span>
           {hottest ? `${hottest.label} ${num(hottest.celsius, 0, "°C")}` : ""}
-          {fan?.rpm != null && ` · Lüfter ${fan.rpm} RPM`}
-          {s.thermal?.throttle?.soft || s.thermal?.throttle?.hard ? " · gedrosselt" : ""}
+          {fan?.rpm != null && ` · ${tr("Lüfter", "Fan")} ${fan.rpm} RPM`}
+          {s.thermal?.throttle?.soft || s.thermal?.throttle?.hard ? tr(" · gedrosselt", " · throttled") : ""}
         </span>
         <button onClick={() => invoke("show_main", { slot: null })} className="font-medium text-accent hover:underline">
-          App öffnen →
+          {tr("App öffnen →", "Open app →")}
         </button>
       </div>
     </>
@@ -127,6 +134,7 @@ function Content({ s }: { s: Snapshot }) {
 }
 
 export default function Flyout() {
+  useLang();
   const s = useSnapshot();
   useTheme(useSettings()?.theme);
   const ref = useRef<HTMLDivElement>(null);
@@ -144,7 +152,11 @@ export default function Flyout() {
 
   return (
     <div ref={ref} className="space-y-1 overflow-hidden bg-white p-4 dark:bg-slate-900">
-      {s ? <Content s={s} /> : <div className="py-8 text-center text-sm text-slate-400">Lese Hardware…</div>}
+      {s ? (
+        <Content s={s} />
+      ) : (
+        <div className="py-8 text-center text-sm text-slate-400">{tr("Lese Hardware…", "Reading hardware…")}</div>
+      )}
     </div>
   );
 }

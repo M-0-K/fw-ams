@@ -2,6 +2,8 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { useSettings, useSnapshot } from "./api";
 import { useTheme } from "./theme";
+import { time } from "./format";
+import { tr, useLang } from "./i18n";
 import Overview from "./pages/Overview";
 import Ports from "./pages/Ports";
 import ThermalPage from "./pages/Thermal";
@@ -9,18 +11,21 @@ import SystemPage from "./pages/System";
 import SettingsPage from "./pages/Settings";
 import AdvancedPage from "./pages/Advanced";
 
-const pages = [
-  { id: "overview", label: "Übersicht", icon: "◐" },
-  { id: "ports", label: "Ports & Karten", icon: "⇆" },
-  { id: "thermal", label: "Thermik", icon: "≋" },
-  { id: "system", label: "System", icon: "ⓘ" },
-  { id: "advanced", label: "Erweitert", icon: "⚡" },
-  { id: "settings", label: "Einstellungen", icon: "⚙" },
-] as const;
+const pages = () =>
+  [
+    { id: "overview", label: tr("Übersicht", "Overview"), icon: "◐" },
+    { id: "ports", label: tr("Ports & Karten", "Ports & cards"), icon: "⇆" },
+    { id: "thermal", label: tr("Thermik", "Thermals"), icon: "≋" },
+    { id: "system", label: "System", icon: "ⓘ" },
+    { id: "advanced", label: tr("Erweitert", "Advanced"), icon: "⚡" },
+    { id: "settings", label: tr("Einstellungen", "Settings"), icon: "⚙" },
+  ] as const;
 
-type PageId = (typeof pages)[number]["id"];
+type PageId = ReturnType<typeof pages>[number]["id"];
 
 export default function App() {
+  // Re-renders the whole window when the language changes
+  useLang();
   const [page, setPage] = useState<PageId>("overview");
   const snapshot = useSnapshot();
   const [slot, setSlot] = useState<number>();
@@ -28,7 +33,7 @@ export default function App() {
   useTheme(settings?.theme);
   // Extra features off: the Advanced page has nothing to show
   const advanced = settings?.advancedFeatures ?? true;
-  const visible = pages.filter((p) => p.id !== "advanced" || advanced);
+  const visible = pages().filter((p) => p.id !== "advanced" || advanced);
   useEffect(() => {
     if (!advanced && page === "advanced") setPage("overview");
   }, [advanced, page]);
@@ -69,14 +74,20 @@ export default function App() {
           </button>
         ))}
         <div className="mt-auto px-2 text-xs text-slate-400">
-          {snapshot?.access.ec === "mock" && <div className="mb-1 font-semibold text-amber-500">Mock-Daten</div>}
-          {snapshot ? `Stand ${new Date(snapshot.timestampMs).toLocaleTimeString("de-DE")}` : "Warte auf Daten…"}
+          {snapshot?.access.ec === "mock" && (
+            <div className="mb-1 font-semibold text-amber-500">{tr("Mock-Daten", "Mock data")}</div>
+          )}
+          {snapshot
+            ? tr(`Stand ${time(snapshot.timestampMs)}`, `As of ${time(snapshot.timestampMs)}`)
+            : tr("Warte auf Daten…", "Waiting for data…")}
         </div>
       </nav>
 
       <main className="flex-1 overflow-y-auto p-6">
         {!snapshot ? (
-          <div className="flex h-full items-center justify-center text-slate-400">Lese Hardware…</div>
+          <div className="flex h-full items-center justify-center text-slate-400">
+            {tr("Lese Hardware…", "Reading hardware…")}
+          </div>
         ) : (
           <>
             {snapshot.access.hint && snapshot.access.ec !== "mock" && (

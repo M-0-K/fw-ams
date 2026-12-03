@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { HistorySample } from "../bindings/HistorySample";
-import { num } from "../format";
+import { num, time } from "../format";
+import { tr } from "../i18n";
 
 export type Series = {
   label: string;
@@ -31,11 +32,50 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-function niceMax(v: number): number {
-  if (v <= 0) return 1;
+/** Smallest step of 1, 2, 2.5 or 5 × 10^n that is at least `v` */
+function niceStep(v: number): number {
+  if (!(v > 0)) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
   const n = v / p;
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+
+/** Reference lines widen the axis only up to this factor of the data range, so a far away
+ *  limit (e.g. 50 W fast limit at 5 W draw) does not squash the curves */
+const REF_REACH = 1.5;
+
+/**
+ * Y-axis range with four to six steps of a round size, fitted to the data (#7). With `zero`
+ * the axis starts at 0 (power), otherwise just below the lowest value (temperature, clock).
+ */
+export function scaleY(
+  data: number[],
+  refs: number[],
+  { zero, min, max }: { zero: boolean; min?: number; max?: number },
+): { lo: number; hi: number; step: number } {
+  let lo = data.length ? Math.min(...data) : 0;
+  let hi = data.length ? Math.max(...data) : 1;
+  const nonNegative = lo >= 0;
+  const reach = Math.max(hi - lo, Math.abs(hi) * 0.5) * REF_REACH;
+  for (const r of refs) if (r <= hi + reach && r >= lo - reach) [lo, hi] = [Math.min(lo, r), Math.max(hi, r)];
+  if (zero) lo = Math.min(0, lo);
+  // Keep sensor noise small: span at least a quarter of the value
+  const minSpan = Math.max(1, Math.abs(hi) * 0.25);
+  if (hi - lo < minSpan) {
+    const mid = (hi + lo) / 2;
+    [lo, hi] = [mid - minSpan / 2, mid + minSpan / 2];
+  }
+  if (nonNegative) lo = Math.max(0, lo);
+  if (min !== undefined) lo = Math.max(min, lo);
+  if (max !== undefined) hi = max;
+  // A little headroom above the highest value, unless the upper end is fixed
+  const top = max !== undefined ? hi : hi + (hi - lo) * 0.05;
+  const step = niceStep((top - lo) / 5);
+  return {
+    lo: Math.floor(lo / step) * step,
+    hi: max !== undefined ? max : Math.ceil(top / step) * step,
+    step,
+  };
 }
 
 /** Path with gaps where values are missing */
@@ -72,6 +112,7 @@ export default function LineChart({
   refs = [],
   height = 170,
   yMax,
+  zero = true,
   windowMs = 10 * 60_000,
 }: {
   title: string;
@@ -83,11 +124,14 @@ export default function LineChart({
   height?: number;
   /** Fixed upper bound (e.g. 100 % usage); otherwise derived from the data */
   yMax?: number;
+  /** Start the y-axis at 0; `false` fits it to the values (temperature, clock) */
+  zero?: boolean;
   /** Shown time span up to now */
   windowMs?: number;
 }) {
   const [box, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
+  const clipId = `clip${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const plotW = width - PAD.left - PAD.right;
   const plotH = height - PAD.top - PAD.bottom;
 
@@ -96,21 +140,26 @@ export default function LineChart({
   const t1 = Math.max(Date.now(), newest);
   const visible = samples.filter((s) => s.t >= t1 - span);
   const n = visible.length;
-  const values = visible.flatMap((s) => [...series.map((x) => x.get(s)), ...refs.map((r) => r.get(s))]);
-  const top = yMax ?? niceMax(Math.max(1, ...values.filter((v): v is number => v !== null && Number.isFinite(v))) * 1.05);
+  const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
+  const data = visible.flatMap((s) => series.map((x) => x.get(s))).filter(finite);
+  const refValues = visible.flatMap((s) => refs.map((r) => r.get(s))).filter(finite);
+  const { lo, hi, step } = scaleY(data, refValues, { zero, max: yMax });
   const x = (t: number) => PAD.left + ((t - (t1 - span)) / span) * plotW;
-  const y = (v: number) => PAD.top + plotH - (Math.min(v, top) / top) * plotH;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * top);
+  const y = (v: number) => PAD.top + plotH - ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * plotH;
+  /** Unclamped, for reference lines that may lie outside (clipped) */
+  const yRaw = (v: number) => PAD.top + plotH - ((v - lo) / (hi - lo)) * plotH;
+  const ticks: number[] = [];
+  for (let v = lo; v <= hi + step / 1000; v += step) ticks.push(v);
   const last = n ? visible[n - 1] : null;
   const shown = hover !== null && visible[hover] ? visible[hover] : null;
 
   /** SVG path of one value, lifting the pen at missing values and time gaps */
-  const line = (get: (s: HistorySample) => number | null) => {
+  const line = (get: (s: HistorySample) => number | null, clamp = true) => {
     const points: ([number, number] | null)[] = [];
     visible.forEach((s, i) => {
       if (i > 0 && s.t - visible[i - 1].t > GAP_MS) points.push(null);
       const v = get(s);
-      points.push(v !== null ? [x(s.t), y(v)] : null);
+      points.push(v !== null ? [x(s.t), clamp ? y(v) : yRaw(v)] : null);
     });
     return path(points);
   };
@@ -154,7 +203,7 @@ export default function LineChart({
             <g key={v}>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--chart-grid)" strokeWidth={1} />
               <text x={PAD.left - 6} y={y(v) + 3} textAnchor="end" className="fill-slate-500 text-[10px] tabular-nums">
-                {num(v, top < 10 ? 1 : 0)}
+                {num(v, step < 1 ? 1 : 0)}
               </text>
             </g>
           ))}
@@ -162,12 +211,18 @@ export default function LineChart({
             {spanLabel(span)}
           </text>
           <text x={width - PAD.right} y={height - 4} textAnchor="end" className="fill-slate-500 text-[10px]">
-            jetzt
+            {tr("jetzt", "now")}
           </text>
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={PAD.left} y={PAD.top} width={Math.max(0, plotW)} height={plotH} />
+            </clipPath>
+          </defs>
           {refs.map((r) => (
             <path
               key={r.label}
-              d={line(r.get)}
+              clipPath={`url(#${clipId})`}
+              d={line(r.get, false)}
               fill="none"
               stroke="var(--chart-ref)"
               strokeWidth={1}
@@ -215,7 +270,7 @@ export default function LineChart({
           />
           {n === 0 && (
             <text x={PAD.left + plotW / 2} y={PAD.top + plotH / 2} textAnchor="middle" className="fill-slate-400 text-xs">
-              Sammle Daten…
+              {tr("Sammle Daten…", "Collecting data…")}
             </text>
           )}
         </svg>
@@ -224,7 +279,7 @@ export default function LineChart({
             className="pointer-events-none absolute top-1 z-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md dark:border-slate-700 dark:bg-slate-800"
             style={x(shown.t) > width / 2 ? { right: width - x(shown.t) + 8 } : { left: x(shown.t) + 8 }}
           >
-            <div className="mb-1 text-slate-500">{new Date(shown.t).toLocaleTimeString("de-DE")}</div>
+            <div className="mb-1 text-slate-500">{time(shown.t)}</div>
             {series.map((s) => (
               <div key={s.label} className="flex items-center justify-between gap-4">
                 <span className="flex items-center gap-1.5">

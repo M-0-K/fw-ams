@@ -9,16 +9,21 @@ import { Row, Switch } from "../../components/controls";
 import TuneTable from "../../components/TuneTable";
 import { Button, Card, ConfirmButton, Notice } from "../../components/ui";
 import { powerModes, slotLabel, type Run } from "./shared";
+import { tr } from "../../i18n";
 
 const POWER_IDS: ParamId[] = ["stapmW", "fastW", "slowW", "tctlC", "maxFreqMhz", "boost", "epp"];
 
 /** Presets for the SMU power limits (Framework 13 AI 300 factory modes: 15/25, 25/33, 30/35 W) */
-const presets: { label: string; desc: string; values: Partial<TuneProfile> }[] = [
-  { label: "Standard", desc: "Firmware entscheidet", values: { stapmW: null, fastW: null, slowW: null, tctlC: null } },
-  { label: "Leise", desc: "12 W / 20 W, 85 °C", values: { stapmW: 12, fastW: 20, slowW: 15, tctlC: 85 } },
-  { label: "Effizienz", desc: "15 W / 25 W", values: { stapmW: 15, fastW: 25, slowW: 20, tctlC: null } },
-  { label: "Ausgeglichen", desc: "25 W / 33 W", values: { stapmW: 25, fastW: 33, slowW: 30, tctlC: null } },
-  { label: "Leistung", desc: "30 W / 35 W", values: { stapmW: 30, fastW: 35, slowW: 35, tctlC: null } },
+const presets = (): { label: string; desc: string; values: Partial<TuneProfile> }[] => [
+  {
+    label: tr("Standard", "Default"),
+    desc: tr("Firmware entscheidet", "firmware decides"),
+    values: { stapmW: null, fastW: null, slowW: null, tctlC: null },
+  },
+  { label: tr("Leise", "Quiet"), desc: "12 W / 20 W, 85 °C", values: { stapmW: 12, fastW: 20, slowW: 15, tctlC: 85 } },
+  { label: tr("Effizienz", "Efficiency"), desc: "15 W / 25 W", values: { stapmW: 15, fastW: 25, slowW: 20, tctlC: null } },
+  { label: tr("Ausgeglichen", "Balanced"), desc: "25 W / 33 W", values: { stapmW: 25, fastW: 33, slowW: 30, tctlC: null } },
+  { label: tr("Leistung", "Performance"), desc: "30 W / 35 W", values: { stapmW: 30, fastW: 35, slowW: 35, tctlC: null } },
 ];
 
 /** Unsaved edits of the tuner config, kept by the page so tab switches do not lose them */
@@ -52,27 +57,35 @@ export default function Tuning({
   const editValue = (id: ParamId, v: number | null) =>
     draft.set({ ...config, [editSlot]: { ...config[editSlot], [id]: v } });
   const apply = () =>
-    run(() => tunerSetConfig(config), "Übernommen – Status siehe Tabelle").then((ok) => ok && draft.set(null));
+    run(() => tunerSetConfig(config), tr("Übernommen – Status siehe Tabelle", "Applied – see the table for the status")).then(
+      (ok) => ok && draft.set(null),
+    );
 
   return (
     <>
       {tab === "power" && <PowerModeCard current={view.powerMode} run={run} />}
       <Card
-        title={tab === "power" ? "Powerlimits, Temperatur und Takt" : "Spannung (Curve Optimizer)"}
+        title={
+          tab === "power"
+            ? tr("Powerlimits, Temperatur und Takt", "Power limits, temperature and clock")
+            : tr("Spannung (Curve Optimizer)", "Voltage (Curve Optimizer)")
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => draft.set(null)} disabled={!dirty || busy}>
-              Verwerfen
+              {tr("Verwerfen", "Discard")}
             </Button>
             <ConfirmButton
-              question="Alle Profile leeren und die Standardwerte wiederherstellen?"
+              question={tr("Alle Profile leeren und die Standardwerte wiederherstellen?", "Clear all profiles and restore the defaults?")}
               disabled={busy || !windowsReady}
-              onConfirm={() => run(tunerReset, "Alle Werte auf Standard zurückgesetzt").then(() => draft.set(null))}
+              onConfirm={() =>
+                run(tunerReset, tr("Alle Werte auf Standard zurückgesetzt", "All values reset to default")).then(() => draft.set(null))
+              }
             >
-              Alles auf Standard
+              {tr("Alles auf Standard", "Everything to default")}
             </ConfirmButton>
             <Button variant="primary" onClick={apply} disabled={!dirty || busy || !windowsReady}>
-              Übernehmen
+              {tr("Übernehmen", "Apply")}
             </Button>
           </div>
         }
@@ -80,7 +93,7 @@ export default function Tuning({
         <SlotPicker active={st.activeSlot} value={editSlot} onChange={draft.setSlot} />
         {tab === "power" && (
           <div className="mb-4 flex flex-wrap gap-2">
-            {presets.map((p) => (
+            {presets().map((p) => (
               <button
                 key={p.label}
                 disabled={!smuReady}
@@ -108,21 +121,27 @@ export default function Tuning({
           {tab === "power" ? (
             <>
               <Row
-                title="Von Firmware überschriebene Werte wiederherstellen"
-                desc="Die Framework-EC setzt Limits z. B. beim Ein-/Ausstecken des Netzteils zurück."
+                title={tr("Von Firmware überschriebene Werte wiederherstellen", "Restore values overwritten by the firmware")}
+                desc={tr(
+                  "Die Framework-EC setzt Limits z. B. beim Ein-/Ausstecken des Netzteils zurück.",
+                  "The Framework EC resets limits e.g. when the charger is plugged in or out.",
+                )}
               >
                 <Switch
-                  label="Automatisch wiederherstellen"
+                  label={tr("Automatisch wiederherstellen", "Restore automatically")}
                   checked={config.autoReapply}
                   onChange={(v) => draft.set({ ...config, autoReapply: v })}
                 />
               </Row>
               <Row
-                title="Nach dem Systemstart anwenden"
-                desc="Sonst gelten nach einem Neustart die Firmware-Werte; Windows-Energieplanwerte werden dann zurückgesetzt."
+                title={tr("Nach dem Systemstart anwenden", "Apply after system start")}
+                desc={tr(
+                  "Sonst gelten nach einem Neustart die Firmware-Werte; Windows-Energieplanwerte werden dann zurückgesetzt.",
+                  "Otherwise the firmware values apply after a restart; Windows power plan values are reset then.",
+                )}
               >
                 <Switch
-                  label="Nach dem Systemstart anwenden"
+                  label={tr("Nach dem Systemstart anwenden", "Apply after system start")}
                   checked={config.applyOnBoot}
                   onChange={(v) => draft.set({ ...config, applyOnBoot: v })}
                 />
@@ -130,11 +149,14 @@ export default function Tuning({
             </>
           ) : (
             <Row
-              title="Curve Optimizer nach dem Systemstart anwenden"
-              desc="Erst einschalten, wenn der Wert über Tage stabil lief. Nach einem Absturz im Test wird er nie automatisch gesetzt."
+              title={tr("Curve Optimizer nach dem Systemstart anwenden", "Apply the Curve Optimizer after system start")}
+              desc={tr(
+                "Erst einschalten, wenn der Wert über Tage stabil lief. Nach einem Absturz im Test wird er nie automatisch gesetzt.",
+                "Only switch on once the value ran stable for days. After a crash during the test it is never set automatically.",
+              )}
             >
               <Switch
-                label="Curve Optimizer nach dem Systemstart anwenden"
+                label={tr("Curve Optimizer nach dem Systemstart anwenden", "Apply the Curve Optimizer after system start")}
                 checked={config.coOnBoot}
                 onChange={(v) => draft.set({ ...config, coOnBoot: v })}
               />
@@ -148,18 +170,24 @@ export default function Tuning({
 
 function PowerModeCard({ current, run }: { current: PowerMode | null; run: Run }) {
   return (
-    <Card title="Windows-Energiemodus">
+    <Card title={tr("Windows-Energiemodus", "Windows power mode")}>
       <p className="mb-3 text-sm text-slate-500">
-        Wirkt ohne Hilfsdienst. Framework ordnet jedem Modus eigene Firmware-Powerlimits zu; eigene Limits unten
-        überschreiben sie.
+        {tr(
+          "Wirkt ohne Hilfsdienst. Framework ordnet jedem Modus eigene Firmware-Powerlimits zu; eigene Limits unten überschreiben sie.",
+          "Works without the helper service. Framework maps each mode to its own firmware power limits; your own limits below override them.",
+        )}
       </p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Windows-Energiemodus">
-        {powerModes.map((m) => (
+      <div
+        className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+        role="radiogroup"
+        aria-label={tr("Windows-Energiemodus", "Windows power mode")}
+      >
+        {powerModes().map((m) => (
           <button
             key={m.id}
             role="radio"
             aria-checked={current === m.id}
-            onClick={() => run(() => setPowerMode(m.id), `Energiemodus: ${m.label}`)}
+            onClick={() => run(() => setPowerMode(m.id), `${tr("Energiemodus", "Power mode")}: ${m.label}`)}
             className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
               current === m.id ? "border-accent bg-accent/10" : "border-slate-300 hover:border-accent dark:border-slate-600"
             }`}
@@ -187,8 +215,8 @@ function SlotPicker({
 }) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
-      <span className="text-sm text-slate-500">Profil bearbeiten:</span>
-      <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800" role="radiogroup" aria-label="Profil">
+      <span className="text-sm text-slate-500">{tr("Profil bearbeiten:", "Edit profile:")}</span>
+      <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800" role="radiogroup" aria-label={tr("Profil", "Profile")}>
         {(["ac", "dc", "saver"] as ProfileSlot[]).map((s) => (
           <button
             key={s}
@@ -200,7 +228,9 @@ function SlotPicker({
             }`}
           >
             {slotLabel[s]}
-            {active === s && <span className="ml-1.5 text-xs text-emerald-600 dark:text-emerald-400">● aktiv</span>}
+            {active === s && (
+              <span className="ml-1.5 text-xs text-emerald-600 dark:text-emerald-400">● {tr("aktiv", "active")}</span>
+            )}
           </button>
         ))}
       </div>
@@ -217,7 +247,11 @@ function OrderHint({ profile }: { profile: TuneProfile }) {
   if (!bad) return null;
   return (
     <p className="mt-2 text-sm text-orange-700 dark:text-orange-400">
-      ⚠ Üblich ist Dauerleistung ≤ Boost (Slow) ≤ Kurzboost (Fast). Sonst greift das kleinere Limit.
+      ⚠{" "}
+      {tr(
+        "Üblich ist Dauerleistung ≤ Boost (Slow) ≤ Kurzboost (Fast). Sonst greift das kleinere Limit.",
+        "Usual is sustained ≤ boost (slow) ≤ short boost (fast). Otherwise the smaller limit applies.",
+      )}
     </p>
   );
 }
@@ -227,17 +261,26 @@ function VoltageNotice({ view }: { view: TunerView }) {
   return (
     <div className="mb-4 space-y-2">
       <Notice tone="warn">
-        Ryzen-CPUs haben keinen festen Spannungsoffset; der Curve Optimizer verschiebt die Spannungs-Frequenz-Kurve. In
-        kleinen Schritten (−5) testen. Zu viel führt zu Abstürzen – ein Neustart setzt den Wert immer zurück. Die
-        Hardware meldet den Wert nicht zurück; die Wirkung siehst du an Spannung/Temperatur bei gleichem Takt.
+        {tr(
+          "Ryzen-CPUs haben keinen festen Spannungsoffset; der Curve Optimizer verschiebt die Spannungs-Frequenz-Kurve. In kleinen Schritten (−5) testen. Zu viel führt zu Abstürzen – ein Neustart setzt den Wert immer zurück. Die Hardware meldet den Wert nicht zurück; die Wirkung siehst du an Spannung/Temperatur bei gleichem Takt.",
+          "Ryzen CPUs have no fixed voltage offset; the Curve Optimizer shifts the voltage/frequency curve. Test in small steps (−5). Too much causes crashes – a restart always resets the value. The hardware does not report the value back; you see the effect in voltage/temperature at the same clock.",
+        )}
       </Notice>
       {trial.kind === "running" && (
-        <Notice tone="info">Testlauf: Der neue Wert gilt nach {trial.seconds} s ohne Absturz als stabil.</Notice>
+        <Notice tone="info">
+          {tr(
+            `Testlauf: Der neue Wert gilt nach ${trial.seconds} s ohne Absturz als stabil.`,
+            `Test run: the new value counts as stable after ${trial.seconds} s without a crash.`,
+          )}
+        </Notice>
       )}
       {trial.kind === "crashedLastTime" && (
         <Notice tone="error">
-          ✕ Das System ist während des letzten Tests neu gestartet. Der Wert wurde nicht automatisch angewendet – bitte
-          einen schwächeren Wert wählen.
+          ✕{" "}
+          {tr(
+            "Das System ist während des letzten Tests neu gestartet. Der Wert wurde nicht automatisch angewendet – bitte einen schwächeren Wert wählen.",
+            "The system restarted during the last test. The value was not applied automatically – please choose a weaker value.",
+          )}
         </Notice>
       )}
     </div>

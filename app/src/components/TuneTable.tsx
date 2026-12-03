@@ -3,7 +3,9 @@ import type { ParamId } from "../bindings/ParamId";
 import type { ParamSpec } from "../bindings/ParamSpec";
 import type { ParamState } from "../bindings/ParamState";
 import type { ParamStatus } from "../bindings/ParamStatus";
-import { boostLabels, num, paramMeta, paramValue, statusStyle } from "../format";
+import { boostLabels, num, paramMeta, paramValue, statusStyle, time } from "../format";
+import { tr } from "../i18n";
+import { parseNumber, showNumber } from "./controls";
 
 export function StatusBadge({ status, restored = 0 }: { status: ParamStatus; restored?: number }) {
   const s = statusStyle[status];
@@ -16,16 +18,19 @@ export function StatusBadge({ status, restored = 0 }: { status: ParamStatus; res
       {restored > 0 && (
         <span
           className="rounded-full bg-orange-100 px-2 py-0.5 text-xs text-orange-800 dark:bg-orange-950 dark:text-orange-300"
-          title="So oft hat die Firmware den Wert zurückgesetzt und fw-ams ihn wiederhergestellt"
+          title={tr(
+            "So oft hat die Firmware den Wert zurückgesetzt und fw-ams ihn wiederhergestellt",
+            "How often the firmware reset the value and fw-ams restored it",
+          )}
         >
-          ↺ {restored}× wiederhergestellt
+          ↺ {restored}× {tr("wiederhergestellt", "restored")}
         </span>
       )}
     </span>
   );
 }
 
-const show = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
+const show = (v: number | null) => (v === null ? "" : showNumber(v));
 
 /** Empty = firmware default. Commits on blur/Enter; invalid input reverts. */
 function ValueInput({
@@ -53,7 +58,7 @@ function ValueInput({
         aria-label={paramMeta[id].label}
         className="w-40 rounded-md border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-900"
       >
-        <option value="">Standard</option>
+        <option value="">{tr("Standard", "Default")}</option>
         {boostLabels.map((l, i) => (
           <option key={l} value={i}>
             {l}
@@ -65,7 +70,7 @@ function ValueInput({
 
   const commit = () => {
     if (text.trim() === "") return onChange(null);
-    const parsed = Number(text.replace(",", "."));
+    const parsed = parseNumber(text);
     if (!Number.isFinite(parsed)) return setText(show(value));
     const step = spec.step || 1;
     const v = Math.min(spec.max, Math.max(spec.min, Math.round(parsed / step) * step));
@@ -80,7 +85,7 @@ function ValueInput({
     <span className="flex items-center gap-1.5">
       <input
         inputMode="decimal"
-        placeholder="Standard"
+        placeholder={tr("Standard", "Default")}
         value={text}
         disabled={disabled}
         aria-label={paramMeta[id].label}
@@ -126,10 +131,10 @@ export default function TuneTable({
         <thead>
           <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800">
             <th className="py-2 pr-3 font-medium">Parameter</th>
-            <th className="px-3 py-2 text-right font-medium">Standard</th>
-            <th className="px-3 py-2 font-medium">Eingestellt</th>
-            <th className="px-3 py-2 text-right font-medium">Gesendet</th>
-            <th className="px-3 py-2 text-right font-medium">Ist (Hardware)</th>
+            <th className="px-3 py-2 text-right font-medium">{tr("Standard", "Default")}</th>
+            <th className="px-3 py-2 font-medium">{tr("Eingestellt", "Set")}</th>
+            <th className="px-3 py-2 text-right font-medium">{tr("Gesendet", "Sent")}</th>
+            <th className="px-3 py-2 text-right font-medium">{tr("Ist (Hardware)", "Actual (hardware)")}</th>
             <th className="py-2 pl-3 font-medium">Status</th>
           </tr>
         </thead>
@@ -146,8 +151,10 @@ export default function TuneTable({
                   <div className="font-medium">{meta.label}</div>
                   <div className="max-w-xs text-xs text-slate-500">{meta.desc}</div>
                   <div className="text-xs text-slate-400">
-                    Bereich {paramValue(id, spec.min)} … {paramValue(id, spec.max)}
-                    {spec.warnAbove !== null && id !== "coAll" && ` · Warnung über ${paramValue(id, spec.warnAbove)}`}
+                    {tr("Bereich", "Range")} {paramValue(id, spec.min)} … {paramValue(id, spec.max)}
+                    {spec.warnAbove !== null &&
+                      id !== "coAll" &&
+                      ` · ${tr("Warnung über", "warning above")} ${paramValue(id, spec.warnAbove)}`}
                   </div>
                 </td>
                 <td className="px-3 py-2 text-right align-top tabular-nums text-slate-500">{paramValue(id, p.default)}</td>
@@ -159,24 +166,30 @@ export default function TuneTable({
                     disabled={!spec.supported}
                     onChange={(v) => onChange(id, v)}
                   />
-                  {changed && <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">nicht übernommen</div>}
+                  {changed && (
+                    <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">{tr("nicht übernommen", "not applied")}</div>
+                  )}
                 </td>
                 <td className="px-3 py-2 text-right align-top tabular-nums">
                   {editingActive ? paramValue(id, p.sent) : <span className="text-slate-400">–</span>}
                 </td>
                 <td className="px-3 py-2 text-right align-top font-semibold tabular-nums">
-                  {spec.readable ? paramValue(id, p.actual) : <span className="font-normal text-slate-400">nicht lesbar</span>}
+                  {spec.readable ? (
+                    paramValue(id, p.actual)
+                  ) : (
+                    <span className="font-normal text-slate-400">{tr("nicht lesbar", "not readable")}</span>
+                  )}
                 </td>
                 <td className="py-2 pl-3 align-top">
                   {editingActive || p.status === "unsupported" ? (
                     <StatusBadge status={p.status} restored={p.restored} />
                   ) : (
-                    <span className="text-xs text-slate-400">Profil gerade nicht aktiv</span>
+                    <span className="text-xs text-slate-400">{tr("Profil gerade nicht aktiv", "Profile not active right now")}</span>
                   )}
                   {p.error && editingActive && <div className="mt-1 max-w-56 text-xs text-slate-500">{p.error}</div>}
                   {p.changedMs !== null && editingActive && (
                     <div className="mt-0.5 text-xs text-slate-400">
-                      gesendet {new Date(p.changedMs).toLocaleTimeString("de-DE")}
+                      {tr("gesendet", "sent")} {time(p.changedMs)}
                     </div>
                   )}
                 </td>
@@ -186,7 +199,10 @@ export default function TuneTable({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-slate-500">
-        Leeres Feld = Standard der Firmware. Werte werden auf den erlaubten Bereich geklemmt ({num(null)} = nicht gemeldet).
+        {tr(
+          `Leeres Feld = Standard der Firmware. Werte werden auf den erlaubten Bereich geklemmt (${num(null)} = nicht gemeldet).`,
+          `Empty field = firmware default. Values are clamped to the allowed range (${num(null)} = not reported).`,
+        )}
       </p>
     </div>
   );

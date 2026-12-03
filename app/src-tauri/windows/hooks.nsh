@@ -21,7 +21,12 @@
       ClearErrors
       ExecShellWait "runas" "$INSTDIR\fw-ams-service.exe" "uninstall --purge" SW_HIDE
       ${If} ${Errors}
-        MessageBox MB_ICONEXCLAMATION|MB_OK "Der fw-ams-Hilfsdienst wurde nicht entfernt (Admin-Abfrage abgelehnt?).$\r$\n$\r$\nZum Entfernen fw-ams erneut installieren und unter Einstellungen → Werkseinstellungen den Hilfsdienst mit entfernen." /SD IDOK
+        ; 1031 = German; every other installer language gets English
+        ${If} $LANGUAGE == 1031
+          MessageBox MB_ICONEXCLAMATION|MB_OK "Der fw-ams-Hilfsdienst wurde nicht entfernt (Admin-Abfrage abgelehnt?).$\r$\n$\r$\nZum Entfernen fw-ams erneut installieren und unter Einstellungen → Werkseinstellungen den Hilfsdienst mit entfernen." /SD IDOK
+        ${Else}
+          MessageBox MB_ICONEXCLAMATION|MB_OK "The fw-ams helper service was not removed (admin prompt declined?).$\r$\n$\r$\nTo remove it, install fw-ams again and remove the helper service under Settings → Factory settings." /SD IDOK
+        ${EndIf}
       ${EndIf}
     ${EndIf}
 

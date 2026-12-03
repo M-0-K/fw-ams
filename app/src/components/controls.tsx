@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { tr } from "../i18n";
 
 export function Switch({
   checked,
@@ -32,7 +33,10 @@ export function Switch({
   );
 }
 
-const show = (v: number) => String(v).replace(".", ",");
+/** Number as typed in the UI language (decimal comma in German); parsing accepts both */
+export const showNumber = (v: number) => tr(String(v).replace(".", ","), String(v));
+export const parseNumber = (raw: string) => Number(raw.trim().replace(",", "."));
+const show = showNumber;
 
 /** Number field that only commits valid values: empty or invalid input falls back to the old value */
 export function NumberInput({
@@ -59,7 +63,7 @@ export function NumberInput({
 
   const commit = (raw: string) => {
     window.clearTimeout(timer.current);
-    const parsed = Number(raw.replace(",", "."));
+    const parsed = parseNumber(raw);
     if (raw.trim() === "" || !Number.isFinite(parsed)) {
       setText(show(value));
       return;
@@ -75,7 +79,7 @@ export function NumberInput({
         inputMode="decimal"
         value={text}
         disabled={disabled}
-        aria-label={`Wert in ${unit}`}
+        aria-label={tr(`Wert in ${unit}`, `Value in ${unit}`)}
         onChange={(e) => {
           setText(e.target.value);
           window.clearTimeout(timer.current);

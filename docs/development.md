@@ -14,9 +14,28 @@
 Eine ausführlichere Karte der Dateien, Datenflüsse und Stolpersteine steht in
 [`CLAUDE.md`](../CLAUDE.md) (auch für Menschen gedacht).
 
-Konventionen: Oberfläche auf Deutsch, Code und Kommentare auf Englisch. Zahlen im UI immer über
-`num()`/`signed()` (de-DE). Die TypeScript-Typen in `app/src/bindings/` erzeugt `ts-rs` – nie von
-Hand ändern.
+Konventionen: Oberfläche auf Deutsch und Englisch, Code und Kommentare auf Englisch. Zahlen im UI
+immer über `num()`/`signed()`, Uhrzeiten über `time()` (Format der UI-Sprache). Die
+TypeScript-Typen in `app/src/bindings/` erzeugt `ts-rs` – nie von Hand ändern.
+
+### Sprachen
+
+Jeder sichtbare Text steht als Paar Deutsch/Englisch direkt im Code, so kann keine Übersetzung
+fehlen:
+
+- **Rust** (Benachrichtigungen, Tray, Kartennamen, Hinweise, Fehler, Ereignisprotokoll):
+  `fw_ams_i18n::tr("Akku", "Battery")` bzw. `tr!("Noch {} %", "{} % left", soc)` aus
+  `crates/fw-ams-i18n`. Die Sprache gilt prozessweit (`fw_ams_i18n::set`); die App setzt sie aus
+  den Einstellungen, der Dienst bekommt sie über die Pipe (`Request::SetLanguage`). Tests können
+  sie mit `with_lang` nur für ihren Thread festlegen.
+- **Oberfläche:** `tr("Übersicht", "Overview")` aus `app/src/i18n.ts`. `useLang()` in der
+  Wurzelkomponente jedes Fensters (App, Flyout) rendert bei einem Wechsel alles neu; Tabellen
+  außerhalb von Komponenten baut `localized(() => ({ … }))` bei jedem Zugriff in der aktuellen
+  Sprache.
+- Einstellung `language`: `system` (Deutsch bei deutschem Gebietsschema, sonst Englisch), `de`,
+  `en`. Das Backend löst `system` auf (`get_language`), damit UI, Tray und Benachrichtigungen
+  gleich sprechen.
+- Das CLI `fw-ams` (Entwicklerwerkzeug) bleibt deutsch.
 
 ## Voraussetzungen
 

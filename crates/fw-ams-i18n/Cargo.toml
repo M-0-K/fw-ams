@@ -1,0 +1,12 @@
+[package]
+name = "fw-ams-i18n"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Language selection and inline German/English texts for fw-ams"
+
+[dependencies]
+serde.workspace = true
+ts-rs = "12"
+sys-locale = "0.3"

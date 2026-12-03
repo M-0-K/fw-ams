@@ -1,22 +1,27 @@
 import type { Snapshot } from "../bindings/Snapshot";
-import { modelLabel } from "../format";
+import { modelLabel, na } from "../format";
+import { tr } from "../i18n";
 
 export default function SystemPage({ s }: { s: Snapshot }) {
   const rows: [string, string][] = [
     ["fw-ams", s.system.appVersion],
-    ["Betriebssystem", s.system.os ?? "n/v"],
-    ["Modell", modelLabel[s.system.model]],
-    ["Produkt (SMBIOS)", s.system.product ?? "n/v"],
-    ["BIOS", s.system.biosVersion ?? "n/v"],
-    ["EC-Firmware", s.system.ecVersion ?? "n/v"],
-    ["PD-Controller", s.system.pdVersions.length ? s.system.pdVersions.join(" / ") : "n/v"],
-    ["Framework-Gerät", s.access.isFramework ? "ja" : "nein"],
+    [tr("Betriebssystem", "Operating system"), s.system.os ?? na()],
+    [tr("Modell", "Model"), modelLabel[s.system.model]],
+    [tr("Produkt (SMBIOS)", "Product (SMBIOS)"), s.system.product ?? na()],
+    ["BIOS", s.system.biosVersion ?? na()],
+    [tr("EC-Firmware", "EC firmware"), s.system.ecVersion ?? na()],
+    [tr("PD-Controller", "PD controller"), s.system.pdVersions.length ? s.system.pdVersions.join(" / ") : na()],
+    [tr("Framework-Gerät", "Framework device"), s.access.isFramework ? tr("ja", "yes") : tr("nein", "no")],
     [
-      "EC-Zugriff",
-      s.access.ec === "ok" ? "verbunden" : s.access.ec === "mock" ? "Mock-Daten" : "nicht verfügbar",
+      tr("EC-Zugriff", "EC access"),
+      s.access.ec === "ok"
+        ? tr("verbunden", "connected")
+        : s.access.ec === "mock"
+          ? tr("Mock-Daten", "mock data")
+          : tr("nicht verfügbar", "not available"),
     ],
-    ["Akku-Datenquelle", s.battery?.source ?? "n/v"],
-    ["Thermik-Datenquelle", s.thermal?.source ?? "n/v"],
+    [tr("Akku-Datenquelle", "Battery data source"), s.battery?.source ?? na()],
+    [tr("Thermik-Datenquelle", "Thermal data source"), s.thermal?.source ?? na()],
   ];
   return (
     <div className="space-y-4">
@@ -35,7 +40,7 @@ export default function SystemPage({ s }: { s: Snapshot }) {
       </section>
       {s.access.hint && (
         <section className="card">
-          <h2 className="mb-2 font-semibold">Hinweis</h2>
+          <h2 className="mb-2 font-semibold">{tr("Hinweis", "Note")}</h2>
           <p className="text-sm">{s.access.hint}</p>
         </section>
       )}

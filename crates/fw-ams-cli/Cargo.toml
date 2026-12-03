@@ -10,6 +10,7 @@ name = "fw-ams"
 path = "src/main.rs"
 
 [dependencies]
+fw-ams-i18n.workspace = true
 fw-ams-core.workspace = true
 fw-ams-tuner.workspace = true
 framework_lib.workspace = true

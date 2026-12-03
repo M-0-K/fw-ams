@@ -3,6 +3,6 @@ import type { EcState } from "./EcState";
 
 export type AccessStatus = { isFramework: boolean, ec: EcState, 
 /**
- * Human readable hint how to fix missing access (German)
+ * Human readable hint how to fix missing access (current language)
  */
 hint: string | null, };

@@ -1,4 +1,5 @@
 import type { ChargeState } from "../bindings/ChargeState";
+import { tr } from "../i18n";
 
 const RADIUS = 52;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -42,14 +43,20 @@ export default function BatteryRing({
           strokeWidth="2.5"
           className="stroke-slate-500 dark:stroke-slate-300"
         >
-          <title>Ladelimit {limit} %</title>
+          <title>{tr(`Ladelimit ${limit} %`, `Charge limit ${limit} %`)}</title>
         </line>
       )}
       <text x="60" y="58" textAnchor="middle" className="fill-current text-[22px] font-bold">
         {Math.round(clamped)}%
       </text>
       <text x="60" y="76" textAnchor="middle" className="fill-slate-500 text-[9px]">
-        {state === "charging" ? "⚡ lädt" : state === "discharging" ? "Akku" : state === "idle" ? "am Netz" : ""}
+        {state === "charging"
+          ? tr("⚡ lädt", "⚡ charging")
+          : state === "discharging"
+            ? tr("Akku", "battery")
+            : state === "idle"
+              ? tr("am Netz", "on AC")
+              : ""}
       </text>
     </svg>
   );

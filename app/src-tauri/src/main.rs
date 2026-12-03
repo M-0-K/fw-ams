@@ -80,6 +80,8 @@ fn main() {
             let paths = Paths::new(&app.path().app_config_dir()?, use_mock);
             let settings = settings::load(&paths.settings);
             log::info!("fw-ams starting (mock: {use_mock}), settings {:?}", paths.settings);
+            // Before anything builds texts (collector, tray)
+            fw_ams_i18n::set(settings.language.resolve());
 
             let handle = app.handle().clone();
             state::apply_autostart(&handle, settings.autostart);
@@ -126,6 +128,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::get_settings,
+            commands::get_language,
             commands::set_settings,
             commands::show_main,
             commands::test_notification,

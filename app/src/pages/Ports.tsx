@@ -7,26 +7,29 @@ import LaptopDiagram from "../components/LaptopDiagram";
 import { Button, Notice } from "../components/ui";
 import { cardStyle, num } from "../format";
 import { describe, flow, isSilent, lastSeen } from "../slots";
+import { localized, tr } from "../i18n";
+import type { Confidence } from "../bindings/Confidence";
+import type { Partner } from "../bindings/Partner";
 
-const confidenceLabel = {
-  certain: "sicher erkannt",
-  likely: "vermutet",
-  remembered: "gemerkt – meldet sich gerade nicht",
-  unknown: "unklar",
-} as const;
+const confidenceLabel: Record<Confidence, string> = localized(() => ({
+  certain: tr("sicher erkannt", "detected for sure"),
+  likely: tr("vermutet", "assumed"),
+  remembered: tr("gemerkt – meldet sich gerade nicht", "remembered – not reporting right now"),
+  unknown: tr("unklar", "unclear"),
+}));
 
-const partnerLabel = {
-  nothing: "nichts",
-  sink: "Verbraucher",
-  source: "Stromquelle",
-  debugAccessory: "Debug-Zubehör",
-  audioAccessory: "Audio-Zubehör",
-  poweredAccessory: "Zubehör (versorgt)",
-  unknown: "unbekannt",
-} as const;
+const partnerLabel: Record<Partner, string> = localized(() => ({
+  nothing: tr("nichts", "nothing"),
+  sink: tr("Verbraucher", "power sink"),
+  source: tr("Stromquelle", "power source"),
+  debugAccessory: tr("Debug-Zubehör", "debug accessory"),
+  audioAccessory: tr("Audio-Zubehör", "audio accessory"),
+  poweredAccessory: tr("Zubehör (versorgt)", "accessory (powered)"),
+  unknown: tr("unbekannt", "unknown"),
+}));
 
 function yesNo(v: boolean | null) {
-  return v === null ? "?" : v ? "ja" : "nein";
+  return v === null ? "?" : v ? tr("ja", "yes") : tr("nein", "no");
 }
 
 function Rows({ rows }: { rows: [string, string][] }) {
@@ -47,13 +50,20 @@ function Rows({ rows }: { rows: [string, string][] }) {
 function PortTable({ port: p }: { port: PdPort }) {
   return (
     <div>
-      <div className="label mb-1">USB-C PD-Port {p.index}</div>
+      <div className="label mb-1">{tr(`USB-C PD-Port ${p.index}`, `USB-C PD port ${p.index}`)}</div>
       <Rows
         rows={[
-          ["Gegenstelle", partnerLabel[p.partner]],
-          ["Stromrolle", p.powerRole === "sink" ? "Laptop lädt" : p.powerRole === "source" ? "Laptop versorgt" : "—"],
-          ["Spannung / Strom", `${num(p.voltageV, 2, "V")} / ${num(p.currentA, 2, "A")}`],
-          ["Leistung", num(p.powerW, 1, "W")],
+          [tr("Gegenstelle", "Partner"), partnerLabel[p.partner]],
+          [
+            tr("Stromrolle", "Power role"),
+            p.powerRole === "sink"
+              ? tr("Laptop lädt", "laptop charges")
+              : p.powerRole === "source"
+                ? tr("Laptop versorgt", "laptop supplies")
+                : "—",
+          ],
+          [tr("Spannung / Strom", "Voltage / current"), `${num(p.voltageV, 2, "V")} / ${num(p.currentA, 2, "A")}`],
+          [tr("Leistung", "Power"), num(p.powerW, 1, "W")],
         ]}
       />
     </div>
@@ -64,12 +74,18 @@ function PortRaw({ port: p }: { port: PdPort }) {
   return (
     <Rows
       rows={[
-        ["Datenrolle", p.dataRole === "host" ? "Host (DFP)" : p.dataRole === "device" ? "Gerät (UFP)" : "—"],
-        ["PD-Vertrag", p.pdContract ? "ja" : "nein"],
+        [
+          tr("Datenrolle", "Data role"),
+          p.dataRole === "host" ? "Host (DFP)" : p.dataRole === "device" ? tr("Gerät (UFP)", "Device (UFP)") : "—",
+        ],
+        [tr("PD-Vertrag", "PD contract"), yesNo(p.pdContract)],
         ["Max. (Partner)", num(p.maxPowerW, 0, "W")],
-        ["VCONN", p.vconn ? "an" : "aus"],
-        ["EPR", p.eprActive ? "aktiv" : p.eprSupported ? "unterstützt" : "nein"],
-        ["DP Alt Mode", p.dpAltMode ? "aktiv" : "nein"],
+        ["VCONN", p.vconn ? tr("an", "on") : tr("aus", "off")],
+        [
+          "EPR",
+          p.eprActive ? tr("aktiv", "active") : p.eprSupported ? tr("unterstützt", "supported") : tr("nein", "no"),
+        ],
+        ["DP Alt Mode", p.dpAltMode ? tr("aktiv", "active") : tr("nein", "no")],
       ]}
     />
   );
@@ -84,7 +100,7 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
       <div>
         <div className="label">
           Slot {slot.number} · {slot.location.label}
-          {slot.pdPort !== null && ` · PD-Port ${slot.pdPort}`}
+          {slot.pdPort !== null && ` · ${tr("PD-Port", "PD port")} ${slot.pdPort}`}
         </div>
         <h3 className="text-2xl font-bold">{slot.card.name}</h3>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
@@ -106,7 +122,8 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
           <span>
             {confidenceLabel[slot.card.confidence]}
             {slot.card.usbId && ` · USB ${slot.card.usbId}`}
-            {slot.card.rememberedMs !== null && ` · zuletzt sicher erkannt ${lastSeen(slot.card.rememberedMs)}`}
+            {slot.card.rememberedMs !== null &&
+              ` · ${tr("zuletzt sicher erkannt", "last detected for sure")} ${lastSeen(slot.card.rememberedMs)}`}
           </span>
         </div>
       </div>
@@ -122,13 +139,15 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
       )}
       {slot.card.rememberedMs !== null && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Button onClick={() => forgetCards(slot.number).catch(() => {})}>Slot vergessen</Button>
-          <span className="text-xs text-slate-500">Danach zeigt der Slot nur noch, was sich gerade meldet.</span>
+          <Button onClick={() => forgetCards(slot.number).catch(() => {})}>{tr("Slot vergessen", "Forget slot")}</Button>
+          <span className="text-xs text-slate-500">
+            {tr("Danach zeigt der Slot nur noch, was sich gerade meldet.", "The slot then only shows what is reporting right now.")}
+          </span>
         </div>
       )}
 
       <div>
-        <div className="label mb-1">Aktive Protokolle</div>
+        <div className="label mb-1">{tr("Aktive Protokolle", "Active protocols")}</div>
         {slot.protocols.length ? (
           <ul className="space-y-1 text-sm">
             {slot.protocols.map((p) => (
@@ -139,13 +158,13 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
             ))}
           </ul>
         ) : (
-          <div className="text-sm text-slate-400">nichts aktiv</div>
+          <div className="text-sm text-slate-400">{tr("nichts aktiv", "nothing active")}</div>
         )}
       </div>
 
       {slot.card.features.length > 0 && (
         <div>
-          <div className="label mb-1">Was die Karte kann</div>
+          <div className="label mb-1">{tr("Was die Karte kann", "What the card can do")}</div>
           <ul className="list-inside list-disc space-y-1 text-sm text-slate-600 dark:text-slate-300">
             {slot.card.features.map((f) => (
               <li key={f}>{f}</li>
@@ -155,13 +174,16 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
       )}
 
       <div>
-        <div className="label mb-1">Was der Slot kann {!c.verified && <span className="normal-case">(nicht verifiziert)</span>}</div>
+        <div className="label mb-1">
+          {tr("Was der Slot kann", "What the slot can do")}{" "}
+          {!c.verified && <span className="normal-case">{tr("(nicht verifiziert)", "(not verified)")}</span>}
+        </div>
         <div className="grid grid-cols-4 gap-2 text-center text-sm">
           {[
             ["USB4", yesNo(c.usb4)],
             ["max.", c.maxGbps !== null ? `${c.maxGbps} Gbit/s` : "?"],
             ["Display", yesNo(c.display)],
-            ["Laden", yesNo(c.charging)],
+            [tr("Laden", "Charging"), yesNo(c.charging)],
           ].map(([k, v]) => (
             <div key={k} className="rounded-lg bg-slate-100 p-2 dark:bg-slate-800">
               <div className="text-xs text-slate-500">{k}</div>
@@ -176,18 +198,21 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
           <PortTable port={port} />
         ) : (
           <div className="text-sm text-slate-500">
-            USB-C PD-Port {port.index}: keine Gegenstelle – kein Strom- oder Datenfluss.
+            {tr(
+              `USB-C PD-Port ${port.index}: keine Gegenstelle – kein Strom- oder Datenfluss.`,
+              `USB-C PD port ${port.index}: no partner – no power or data flow.`,
+            )}
           </div>
         ))}
 
       {(hasPartner || slot.devices.length > 0) && (
         <details className="text-sm">
-          <summary className="label cursor-pointer select-none">Technische Details</summary>
+          <summary className="label cursor-pointer select-none">{tr("Technische Details", "Technical details")}</summary>
           <div className="mt-2 space-y-3">
             {hasPartner && <PortRaw port={port} />}
             {slot.devices.length > 0 && (
               <div>
-                <div className="label mb-1">USB-Geräte</div>
+                <div className="label mb-1">{tr("USB-Geräte", "USB devices")}</div>
                 {slot.devices.map((d) => (
                   <div key={d.id + d.rootPort}>
                     {d.product ?? d.id}{" "}
@@ -244,10 +269,13 @@ export default function Ports({ s, initialSlot }: { s: Snapshot; initialSlot?: n
           ))}
         </div>
         <p className="max-w-xs text-center text-xs text-slate-500">
-          „?“ = aus dem Port-Status abgeleitet, „↺“ = gemerkt (meldet sich gerade nicht), roter Punkt = Warnung.
+          {tr(
+            "„?“ = aus dem Port-Status abgeleitet, „↺“ = gemerkt (meldet sich gerade nicht), roter Punkt = Warnung.",
+            "\"?\" = derived from the port state, \"↺\" = remembered (not reporting right now), red dot = warning.",
+          )}
         </p>
       </section>
-      <section className="card">{slot ? <SlotDetail slot={slot} port={port} /> : "Keine Slots"}</section>
+      <section className="card">{slot ? <SlotDetail slot={slot} port={port} /> : tr("Keine Slots", "No slots")}</section>
     </div>
   );
 }

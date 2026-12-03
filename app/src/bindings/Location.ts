@@ -4,6 +4,6 @@ import type { Side } from "./Side";
 
 export type Location = { side: Side, position: Position, 
 /**
- * German label, e.g. "Links hinten"
+ * Label in the current language, e.g. "Links hinten" / "Left rear"
  */
 label: string, };

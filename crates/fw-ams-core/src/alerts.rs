@@ -1,6 +1,7 @@
 //! Notification rules with hysteresis, so each condition fires once until it clears.
 
 use crate::model::{CardKind, ChargeState, PowerRole, Snapshot};
+use fw_ams_i18n::tr;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -64,12 +65,7 @@ pub struct AlertState {
 impl AlertState {
     pub fn evaluate(&mut self, s: &Snapshot, cfg: &AlertSettings) -> Vec<Alert> {
         let mut out = vec![];
-        let mut alert = |title: &str, body: String| {
-            out.push(Alert {
-                title: title.into(),
-                body,
-            })
-        };
+        let mut alert = |title: String, body: String| out.push(Alert { title, body });
 
         if let Some(b) = &s.battery {
             let discharging = b.state == ChargeState::Discharging;
@@ -81,8 +77,12 @@ impl AlertState {
             if critical_now {
                 if !self.battery_critical_fired && cfg.battery_critical {
                     alert(
-                        "Akku kritisch",
-                        format!("Nur noch {:.0} % – jetzt Netzteil anschließen!", b.soc_percent),
+                        tr!("Akku kritisch", "Battery critical"),
+                        tr!(
+                            "Nur noch {:.0} % – jetzt Netzteil anschließen!",
+                            "Only {:.0} % left – plug in the charger now!",
+                            b.soc_percent
+                        ),
                     );
                 }
                 self.battery_critical_fired = true;
@@ -94,8 +94,12 @@ impl AlertState {
             if discharging && b.soc_percent <= low {
                 if !self.battery_low_fired && cfg.battery_low && !(critical_now && cfg.battery_critical) {
                     alert(
-                        "Akku fast leer",
-                        format!("Noch {:.0} % – Netzteil anschließen.", b.soc_percent),
+                        tr!("Akku fast leer", "Battery low"),
+                        tr!(
+                            "Noch {:.0} % – Netzteil anschließen.",
+                            "{:.0} % left – plug in the charger.",
+                            b.soc_percent
+                        ),
                     );
                 }
                 self.battery_low_fired = true;
@@ -108,8 +112,12 @@ impl AlertState {
                 if b.state == ChargeState::Idle && s.charger.ac_present && b.soc_percent >= limit - 1.0 {
                     if !self.limit_fired && cfg.charge_limit_reached {
                         alert(
-                            "Ladelimit erreicht",
-                            format!("Akku bei {:.0} % – Ladung pausiert.", b.soc_percent),
+                            tr!("Ladelimit erreicht", "Charge limit reached"),
+                            tr!(
+                                "Akku bei {:.0} % – Ladung pausiert.",
+                                "Battery at {:.0} % – charging paused.",
+                                b.soc_percent
+                            ),
                         );
                     }
                     self.limit_fired = true;
@@ -124,10 +132,14 @@ impl AlertState {
             Some(p) if p.power_w > 0.0 && p.power_w < cfg.weak_charger_watts as f32 => {
                 if !self.weak_charger_fired && cfg.weak_charger {
                     alert(
-                        "Schwaches Ladegerät",
-                        format!(
+                        tr!("Schwaches Ladegerät", "Weak charger"),
+                        tr!(
                             "{} liefert nur {:.0} W ({:.0} V × {:.2} A).",
-                            p.location.label, p.power_w, p.voltage_v, p.current_a
+                            "{} delivers only {:.0} W ({:.0} V × {:.2} A).",
+                            p.location.label,
+                            p.power_w,
+                            p.voltage_v,
+                            p.current_a
                         ),
                     );
                 }
@@ -143,11 +155,11 @@ impl AlertState {
                 if !self.throttle_fired && cfg.throttling {
                     let hard = t.throttle.is_some_and(|t| t.hard);
                     alert(
-                        "CPU wird gedrosselt",
+                        tr!("CPU wird gedrosselt", "CPU is throttled"),
                         if hard {
-                            "Harte Drosselung (PROCHOT) aktiv.".into()
+                            tr!("Harte Drosselung (PROCHOT) aktiv.", "Hard throttling (PROCHOT) active.")
                         } else {
-                            "Leistungsbegrenzung durch den EC aktiv.".into()
+                            tr!("Leistungsbegrenzung durch den EC aktiv.", "Power limit by the EC active.")
                         },
                     );
                 }
@@ -165,7 +177,7 @@ impl AlertState {
             if let Some((sensor, c)) = hottest {
                 if c >= limit {
                     if !self.temp_fired && cfg.high_temp {
-                        alert("Hohe Temperatur", format!("{}: {:.0} °C", sensor.label, c));
+                        alert(tr!("Hohe Temperatur", "High temperature"), format!("{}: {:.0} °C", sensor.label, c));
                     }
                     self.temp_fired = true;
                 } else if c < limit - TEMP_HYSTERESIS {
@@ -180,11 +192,8 @@ impl AlertState {
                 for ((slot, old), new) in s.slots.iter().zip(prev).zip(&cards) {
                     if old != new {
                         alert(
-                            "Expansion Card geändert",
-                            format!(
-                                "Slot {} ({}): {}",
-                                slot.number, slot.location.label, slot.card.name
-                            ),
+                            tr!("Expansion Card geändert", "Expansion card changed"),
+                            format!("Slot {} ({}): {}", slot.number, slot.location.label, slot.card.name),
                         );
                     }
                 }
@@ -281,6 +290,19 @@ mod tests {
         let second = st.evaluate(&s, &cfg);
         assert_eq!(second.len(), 1);
         assert_eq!(second[0].title, "Expansion Card geändert");
+    }
+
+    #[test]
+    fn alerts_in_english() {
+        let cfg = AlertSettings::default();
+        let mut st = AlertState::default();
+        let mut s = mock::snapshot();
+        let b = s.battery.as_mut().unwrap();
+        b.state = ChargeState::Discharging;
+        b.soc_percent = 5.0;
+        let alerts = fw_ams_i18n::with_lang(fw_ams_i18n::Lang::En, || st.evaluate(&s, &cfg));
+        assert_eq!(alerts[0].title, "Battery critical");
+        assert_eq!(alerts[0].body, "Only 5 % left – plug in the charger now!");
     }
 
     #[test]

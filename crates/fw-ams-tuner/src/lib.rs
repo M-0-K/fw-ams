@@ -25,7 +25,10 @@ pub fn open_smu() -> Result<Box<dyn smu::SmuBackend>, smu::SmuError> {
     #[cfg(not(windows))]
     {
         Err(smu::SmuError::DriverMissing(
-            "SMU-Zugriff ist bisher nur unter Windows umgesetzt (siehe docs/linux-advanced.md)".into(),
+            fw_ams_i18n::tr!(
+                "SMU-Zugriff ist bisher nur unter Windows umgesetzt (siehe docs/linux-advanced.md)",
+                "SMU access is only implemented on Windows so far (see docs/linux-advanced.md)"
+            ),
         ))
     }
 }

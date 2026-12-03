@@ -6,17 +6,18 @@ import LineChart from "../../components/LineChart";
 import PowerBreakdown from "../../components/PowerBreakdown";
 import Stat from "../../components/Stat";
 import { Card } from "../../components/ui";
-import { num } from "../../format";
+import { na, num } from "../../format";
+import { tr } from "../../i18n";
 
 /** Which limit the APU is running into right now */
 function limiters(t: SmuTelemetry | null | undefined): string[] {
   if (!t) return [];
   const hit = (v: number | null, l: number | null) => v !== null && l !== null && l > 0 && v >= l * 0.97;
   const out: string[] = [];
-  if (hit(t.stapm.value, t.stapm.limit)) out.push("Dauerleistung (STAPM)");
+  if (hit(t.stapm.value, t.stapm.limit)) out.push(tr("Dauerleistung (STAPM)", "Sustained power (STAPM)"));
   if (hit(t.slow.value, t.slow.limit)) out.push("Boost (PPT Slow)");
-  if (hit(t.fast.value, t.fast.limit)) out.push("Kurzboost (PPT Fast)");
-  if (hit(t.tctl.value, t.tctl.limit)) out.push("Temperaturgrenze (Tctl)");
+  if (hit(t.fast.value, t.fast.limit)) out.push(tr("Kurzboost (PPT Fast)", "Short boost (PPT Fast)"));
+  if (hit(t.tctl.value, t.tctl.limit)) out.push(tr("Temperaturgrenze (Tctl)", "Temperature limit (Tctl)"));
   return out;
 }
 
@@ -24,8 +25,12 @@ function limiters(t: SmuTelemetry | null | undefined): string[] {
 function WindowPicker({ value, onChange }: { value: number; onChange: (min: number) => void }) {
   return (
     <div className="flex items-center justify-end gap-2 text-xs">
-      <span className="text-slate-500">Zeitraum</span>
-      <div className="inline-flex overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600" role="radiogroup">
+      <span className="text-slate-500">{tr("Zeitraum", "Time span")}</span>
+      <div
+        className="inline-flex overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600"
+        role="radiogroup"
+        aria-label={tr("Zeitraum", "Time span")}
+      >
         {CHART_WINDOWS_MIN.map((m) => (
           <button
             key={m}
@@ -68,15 +73,23 @@ export default function Live({
   return (
     <div className="space-y-4">
       <div className="card grid grid-cols-2 gap-4 md:grid-cols-6">
-        <Stat label="APU jetzt" value={num(last?.apuW, 1, "W")} sub="PPT Fast, Ist-Wert" />
-        <Stat label="APU gemittelt" value={num(t?.stapm.value, 1, "W")} sub={`Limit ${num(t?.stapm.limit, 1, "W")}`} />
-        <Stat label="CPU-Temperatur" value={num(t?.tctl.value, 0, "°C")} sub={`Grenze ${num(t?.tctl.limit, 0, "°C")}`} />
-        <Stat label="CPU-Last" value={num(os.usagePercent, 0, "%")} />
-        <Stat label="Takt Ø / max" value={`${num(last?.avgMhz, 0)} / ${num(last?.maxMhz, 0, "MHz")}`} sub={`Basis ${num(os.baseMhz, 0, "MHz")}`} />
+        <Stat label={tr("APU jetzt", "APU now")} value={num(last?.apuW, 1, "W")} sub={tr("PPT Fast, Ist-Wert", "PPT Fast, actual value")} />
+        <Stat label={tr("APU gemittelt", "APU averaged")} value={num(t?.stapm.value, 1, "W")} sub={`Limit ${num(t?.stapm.limit, 1, "W")}`} />
         <Stat
-          label="Begrenzt durch"
-          value={<span className="text-base">{!t ? "n/v" : limits.length ? limits.join(", ") : "nichts"}</span>}
-          sub={t ? "Ist-Wert ≥ 97 % des Limits" : "braucht SMU-Zugriff"}
+          label={tr("CPU-Temperatur", "CPU temperature")}
+          value={num(t?.tctl.value, 0, "°C")}
+          sub={`${tr("Grenze", "Limit")} ${num(t?.tctl.limit, 0, "°C")}`}
+        />
+        <Stat label={tr("CPU-Last", "CPU load")} value={num(os.usagePercent, 0, "%")} />
+        <Stat
+          label={tr("Takt Ø / max", "Clock avg / max")}
+          value={`${num(last?.avgMhz, 0)} / ${num(last?.maxMhz, 0, "MHz")}`}
+          sub={`${tr("Basis", "Base")} ${num(os.baseMhz, 0, "MHz")}`}
+        />
+        <Stat
+          label={tr("Begrenzt durch", "Limited by")}
+          value={<span className="text-base">{!t ? na() : limits.length ? limits.join(", ") : tr("nichts", "nothing")}</span>}
+          sub={t ? tr("Ist-Wert ≥ 97 % des Limits", "actual value ≥ 97 % of the limit") : tr("braucht SMU-Zugriff", "needs SMU access")}
         />
       </div>
 
@@ -84,43 +97,45 @@ export default function Live({
         <section className="card space-y-6">
           <WindowPicker value={windowMin} onChange={onWindow} />
           <LineChart
-            title="Leistungsaufnahme"
+            title={tr("Leistungsaufnahme", "Power draw")}
             unit="W"
             windowMs={windowMs}
             samples={history}
             series={[
-              { label: "APU jetzt", color: "var(--series-1)", get: (x) => x.apuW },
-              { label: "APU gemittelt", color: "var(--series-2)", get: (x) => x.stapmW },
-              { label: "Gesamtsystem", color: "var(--series-3)", get: (x) => x.systemW },
+              { label: tr("APU jetzt", "APU now"), color: "var(--series-1)", get: (x) => x.apuW },
+              { label: tr("APU gemittelt", "APU averaged"), color: "var(--series-2)", get: (x) => x.stapmW },
+              { label: tr("Gesamtsystem", "Whole system"), color: "var(--series-3)", get: (x) => x.systemW },
             ]}
             refs={[
-              { label: "STAPM-Limit", get: (x) => x.stapmLimit },
-              { label: "Fast-Limit", get: (x) => x.fastLimit },
+              { label: tr("STAPM-Limit", "STAPM limit"), get: (x) => x.stapmLimit },
+              { label: tr("Fast-Limit", "Fast limit"), get: (x) => x.fastLimit },
             ]}
           />
           <LineChart
-            title="CPU-Temperatur (Tctl)"
+            title={tr("CPU-Temperatur (Tctl)", "CPU temperature (Tctl)")}
             unit="°C"
             digits={0}
+            zero={false}
             windowMs={windowMs}
             samples={history}
             series={[{ label: "Tctl", color: "var(--series-1)", get: (x) => x.tctlC }]}
-            refs={[{ label: "Grenze", get: (x) => x.tctlLimit }]}
+            refs={[{ label: tr("Grenze", "Limit"), get: (x) => x.tctlLimit }]}
           />
           <LineChart
-            title="CPU-Takt"
+            title={tr("CPU-Takt", "CPU clock")}
             unit="MHz"
             digits={0}
+            zero={false}
             windowMs={windowMs}
             samples={history}
             series={[
-              { label: "Höchster Kern", color: "var(--series-1)", get: (x) => x.maxMhz },
-              { label: "Durchschnitt", color: "var(--series-2)", get: (x) => x.avgMhz },
+              { label: tr("Höchster Kern", "Fastest core"), color: "var(--series-1)", get: (x) => x.maxMhz },
+              { label: tr("Durchschnitt", "Average"), color: "var(--series-2)", get: (x) => x.avgMhz },
             ]}
           />
         </section>
         <div className="space-y-4">
-          <Card title="Wohin geht die Leistung?">
+          <Card title={tr("Wohin geht die Leistung?", "Where does the power go?")}>
             <PowerBreakdown sample={last} />
           </Card>
           <Cores view={view} />
@@ -135,11 +150,13 @@ function Cores({ view }: { view: TunerView }) {
   const os = view.os;
   if (cores.length > 0) {
     return (
-      <Card title="Kerne (SMU)">
+      <Card title={tr("Kerne (SMU)", "Cores (SMU)")}>
         <div className="grid grid-cols-2 gap-2">
           {cores.map((c, i) => (
             <div key={i} className="rounded-lg bg-slate-50 p-2 text-xs tabular-nums dark:bg-slate-800/60">
-              <div className="mb-1 font-semibold">Kern {i}</div>
+              <div className="mb-1 font-semibold">
+                {tr("Kern", "Core")} {i}
+              </div>
               <div>{num(c.mhz, 0, "MHz")}</div>
               <div className="text-slate-500">
                 {num(c.volt, 3, "V")} · {num(c.powerW, 2, "W")} · {num(c.tempC, 0, "°C")}
@@ -153,7 +170,7 @@ function Cores({ view }: { view: TunerView }) {
   return (
     <Card title="Threads (Windows)">
       {os.threadMhz.length === 0 ? (
-        <div className="text-sm text-slate-400">Keine Leistungsindikatoren verfügbar.</div>
+        <div className="text-sm text-slate-400">{tr("Keine Leistungsindikatoren verfügbar.", "No performance counters available.")}</div>
       ) : (
         <div className="space-y-1.5">
           {os.threadMhz.map((mhz, i) => (
@@ -169,8 +186,10 @@ function Cores({ view }: { view: TunerView }) {
             </div>
           ))}
           <p className="pt-2 text-xs text-slate-500">
-            Balken = Auslastung, Zahl = effektiver Takt (Windows-Leistungsindikatoren). Spannung und Leistung pro Kern
-            sind für diese PM-Tabelle noch nicht zugeordnet.
+            {tr(
+              "Balken = Auslastung, Zahl = effektiver Takt (Windows-Leistungsindikatoren). Spannung und Leistung pro Kern sind für diese PM-Tabelle noch nicht zugeordnet.",
+              "Bar = load, number = effective clock (Windows performance counters). Voltage and power per core are not mapped for this PM table yet.",
+            )}
           </p>
         </div>
       )}

@@ -105,6 +105,15 @@ jobs:
           - **Andere Distributionen:** `.AppImage` ausführbar machen und starten; udev-Regel siehe README.
 
           Prüfsummen: `SHA256SUMS.txt`. Anleitung und Hinweise: [README](https://github.com/M-0-K/fw-ams#readme).
+
+          ## Installation (English)
+
+          - **Windows 10/11:** run `fw-ams_*_x64-setup.exe`. Requires the Framework Driver Bundle and a current BIOS. The installer is not code-signed – SmartScreen: *More info → Run anyway*.
+          - **Debian/Ubuntu:** `sudo apt install ./fw-ams_*_amd64.deb`
+          - **Fedora/openSUSE:** `sudo dnf install ./fw-ams-*.x86_64.rpm`
+          - **Other distributions:** make the `.AppImage` executable and start it; udev rule see README.
+
+          The app follows the system language (German or English) and can be switched under Settings → Appearance → Language. Checksums: `SHA256SUMS.txt`. Guide: [README (English)](https://github.com/M-0-K/fw-ams/blob/main/README.en.md).
           EOF
           cat notes.md
 

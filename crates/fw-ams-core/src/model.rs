@@ -72,7 +72,7 @@ pub struct SystemInfo {
 pub struct AccessStatus {
     pub is_framework: bool,
     pub ec: EcState,
-    /// Human readable hint how to fix missing access (German)
+    /// Human readable hint how to fix missing access (current language)
     pub hint: Option<String>,
 }
 
@@ -163,26 +163,36 @@ pub enum Position {
 pub struct Location {
     pub side: Side,
     pub position: Position,
-    /// German label, e.g. "Links hinten"
+    /// Label in the current language, e.g. "Links hinten" / "Left rear"
     pub label: String,
 }
 
 impl Location {
     pub fn new(side: Side, position: Position) -> Self {
-        let s = match side {
-            Side::Left => "Links",
-            Side::Right => "Rechts",
-        };
-        let p = match position {
-            Position::Back => "hinten",
-            Position::Middle => "Mitte",
-            Position::Front => "vorne",
-        };
         Self {
             side,
             position,
-            label: format!("{s} {p}"),
+            label: Self::label_of(side, position),
         }
+    }
+
+    fn label_of(side: Side, position: Position) -> String {
+        use fw_ams_i18n::tr;
+        let s = match side {
+            Side::Left => tr("Links", "Left"),
+            Side::Right => tr("Rechts", "Right"),
+        };
+        let p = match position {
+            Position::Back => tr("hinten", "rear"),
+            Position::Middle => tr("Mitte", "middle"),
+            Position::Front => tr("vorne", "front"),
+        };
+        format!("{s} {p}")
+    }
+
+    /// Label again in the current language (the slot layout is built once at start)
+    pub fn relabel(&mut self) {
+        self.label = Self::label_of(self.side, self.position);
     }
 }
 
@@ -305,13 +315,14 @@ pub enum UsbSpeed {
 
 impl UsbSpeed {
     pub fn describe(self) -> &'static str {
+        use fw_ams_i18n::tr;
         match self {
-            UsbSpeed::Low => "USB 1.x Low Speed (1,5 Mbit/s)",
+            UsbSpeed::Low => tr("USB 1.x Low Speed (1,5 Mbit/s)", "USB 1.x Low Speed (1.5 Mbit/s)"),
             UsbSpeed::Full => "USB 1.x/2.0 Full Speed (12 Mbit/s)",
             UsbSpeed::High => "USB 2.0 High Speed (480 Mbit/s)",
             UsbSpeed::Super => "USB 3.2 Gen 1 (5 Gbit/s)",
             UsbSpeed::SuperPlus => "USB 3.2 Gen 2 (10 Gbit/s)",
-            UsbSpeed::Unknown => "USB (Geschwindigkeit unbekannt)",
+            UsbSpeed::Unknown => tr("USB (Geschwindigkeit unbekannt)", "USB (speed unknown)"),
         }
     }
 }

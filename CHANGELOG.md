@@ -3,6 +3,22 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+- Live-Diagramme skalieren die y-Achse nach den angezeigten Werten: Temperatur und Takt beginnen
+  nicht mehr bei 0, runde Schrittweiten statt Sprüngen auf 200 °C, weit entfernte Limits
+  (z. B. Fast-Limit bei wenig Last) stauchen die Kurven nicht mehr, sie werden abgeschnitten (#7)
+
+### Behoben
+- „Einmalig auf 100 % laden“ wirkte nicht: fw-ams schrieb das Ladelimit beim Einstecken des
+  Ladegeräts, nach dem Standby oder bei vermeintlicher Abweichung neu und löschte damit die
+  Freigabe im EC. Jetzt bleibt das Limit unangetastet, bis der Akku voll ist (spätestens 12 h);
+  nach Ab-/Anstecken oder Standby wird die Freigabe erneut gesendet (#5)
+- Falsche Meldung „Akku kritisch – nur noch 0 %“, obwohl der Akku z. B. bei 60 % stand: Einzelne
+  Fehlmessungen von EC oder Windows (0 mAh, Akku kurz weg) werden jetzt verworfen und durch den
+  letzten gültigen Wert ersetzt; erst eine dauerhafte Änderung zählt (#6)
+
 ## [0.2.0] – 2026-11-12
 
 ### Neu

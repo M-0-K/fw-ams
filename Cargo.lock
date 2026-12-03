@@ -1425,6 +1425,7 @@ name = "fw-ams-app"
 version = "0.2.0"
 dependencies = [
  "fw-ams-core",
+ "fw-ams-i18n",
  "fw-ams-tuner",
  "log",
  "serde",
@@ -1444,6 +1445,7 @@ version = "0.2.0"
 dependencies = [
  "framework_lib",
  "fw-ams-core",
+ "fw-ams-i18n",
  "fw-ams-tuner",
  "nusb",
  "serde_json",
@@ -1455,6 +1457,7 @@ version = "0.2.0"
 dependencies = [
  "dmidecode",
  "framework_lib",
+ "fw-ams-i18n",
  "log",
  "nusb",
  "serde",
@@ -1465,9 +1468,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fw-ams-i18n"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "sys-locale",
+ "ts-rs",
+]
+
+[[package]]
 name = "fw-ams-service"
 version = "0.2.0"
 dependencies = [
+ "fw-ams-i18n",
  "fw-ams-tuner",
  "log",
  "serde",
@@ -1480,6 +1493,7 @@ dependencies = [
 name = "fw-ams-tuner"
 version = "0.2.0"
 dependencies = [
+ "fw-ams-i18n",
  "libloading 0.8.9",
  "log",
  "serde",
@@ -4110,6 +4124,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

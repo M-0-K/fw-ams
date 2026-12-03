@@ -40,6 +40,13 @@ fn guarded_write<E: std::fmt::Debug>(what: &str, f: impl FnOnce() -> Result<(), 
     }
 }
 
+/// Some EC firmware reports the "charge to full once" flag (bit 7) together with the limit;
+/// without the flag the limit would look changed and get written again, which ends the override.
+pub fn strip_override((min, max): (u8, u8)) -> (u8, u8) {
+    let flag = ChargeLimitControlModes::Override as u8;
+    (min & !flag, max & !flag)
+}
+
 /// Lowest maximum charge limit the EC accepts (same check as framework_tool)
 pub const CHARGE_LIMIT_MIN_MAX: u8 = 25;
 
@@ -158,7 +165,7 @@ impl EcSource {
 
     /// Charge limit as (min %, max %) – `None` if the EC does not support it
     pub fn charge_limit(&self) -> Option<(u8, u8)> {
-        guarded("get_charge_limit", || self.ec.get_charge_limit().ok())
+        guarded("get_charge_limit", || self.ec.get_charge_limit().ok()).map(strip_override)
     }
 
     /// Set the sustainer range. Current Framework firmware only enforces `max`.

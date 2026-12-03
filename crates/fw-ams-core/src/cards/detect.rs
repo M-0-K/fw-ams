@@ -5,6 +5,7 @@
 //! contract, a charger can only come through a USB-C card, an empty slot shows nothing.
 
 use super::catalog::{self, card_type, kind_by_usb_id};
+use fw_ams_i18n::tr;
 use super::slots::{usb_a_standby_penalty, SlotDef};
 use crate::model::{
     Card, CardKind, Confidence, DataRole, Hint, Location, Model, Partner, PdPort, PowerRole,
@@ -111,7 +112,7 @@ fn classify(pd: Option<&PdPort>, devs: &[UsbDevice], calibrated: bool) -> Card {
         }
         Partner::Sink if p.pd_contract => {
             let mut c = card(CardKind::Unknown, Confidence::Unknown, None);
-            c.name = "Aktive Karte oder USB-C-PD-Gerät".into();
+            c.name = tr!("Aktive Karte oder USB-C-PD-Gerät", "Active card or USB-C PD device");
             c
         }
         // 5 V without PD contract: the USB-A card's Rd termination
@@ -124,9 +125,9 @@ fn protocols(pd: Option<&PdPort>, devs: &[UsbDevice]) -> Vec<String> {
     let mut out = vec![];
     if let Some(p) = pd.filter(|p| p.partner != Partner::Nothing) {
         let dir = match p.power_role {
-            PowerRole::Sink => "Laden",
-            PowerRole::Source => "Versorgung",
-            PowerRole::None => "Strom",
+            PowerRole::Sink => tr("Laden", "charging"),
+            PowerRole::Source => tr("Versorgung", "supplying"),
+            PowerRole::None => tr("Strom", "power"),
         };
         if p.pd_contract {
             out.push(format!(
@@ -134,26 +135,31 @@ fn protocols(pd: Option<&PdPort>, devs: &[UsbDevice]) -> Vec<String> {
                 p.voltage_v, p.current_a, p.power_w
             ));
         } else if p.voltage_v > 0.0 {
-            out.push(format!(
+            out.push(tr!(
                 "USB Typ-C {dir} ohne PD: {:.1} V, bis {:.2} A",
-                p.voltage_v, p.current_a
+                "USB Type-C {dir} without PD: {:.1} V, up to {:.2} A",
+                p.voltage_v,
+                p.current_a
             ));
         }
         if p.epr_active {
-            out.push("USB PD EPR (> 20 V) aktiv".into());
+            out.push(tr!("USB PD EPR (> 20 V) aktiv", "USB PD EPR (> 20 V) active"));
         }
         if p.dp_alt_mode {
-            out.push("DisplayPort Alt Mode aktiv".into());
+            out.push(tr!("DisplayPort Alt Mode aktiv", "DisplayPort Alt Mode active"));
             if p.alt_mode_raw & 0x80 != 0 {
-                out.push("Monitor erkannt (HPD)".into());
+                out.push(tr!("Monitor erkannt (HPD)", "Monitor detected (HPD)"));
             }
         }
         if p.vconn {
-            out.push("VCONN aktiv (versorgt aktive Karte/Kabel)".into());
+            out.push(tr!(
+                "VCONN aktiv (versorgt aktive Karte/Kabel)",
+                "VCONN active (powers an active card/cable)"
+            ));
         }
         match p.data_role {
-            Some(DataRole::Host) => out.push("Datenrolle: USB-Host (DFP)".into()),
-            Some(DataRole::Device) => out.push("Datenrolle: USB-Gerät (UFP)".into()),
+            Some(DataRole::Host) => out.push(tr!("Datenrolle: USB-Host (DFP)", "Data role: USB host (DFP)")),
+            Some(DataRole::Device) => out.push(tr!("Datenrolle: USB-Gerät (UFP)", "Data role: USB device (UFP)")),
             None => {}
         }
     }
@@ -184,34 +190,60 @@ fn hints(
         if capabilities.display == Some(false) {
             push(
                 Severity::Warning,
-                format!("{} unterstützt in diesem Slot keine Displayausgabe.", card.name),
+                tr!(
+                    "{} unterstützt in diesem Slot keine Displayausgabe.",
+                    "{} has no display output in this slot.",
+                    card.name
+                ),
             );
         } else if pd.is_some_and(|p| !p.dp_alt_mode) {
-            push(Severity::Info, "Kein Monitor aktiv (DP Alt Mode nicht ausgehandelt).".into());
+            push(
+                Severity::Info,
+                tr!(
+                    "Kein Monitor aktiv (DP Alt Mode nicht ausgehandelt).",
+                    "No monitor active (DP Alt Mode not negotiated)."
+                ),
+            );
         }
     }
     if card.kind == CardKind::UsbA && usb_a_standby_penalty(model, location) {
         push(
             Severity::Info,
-            "USB-A-Karte in einem hinteren Slot erhöht den Standby-Verbrauch – \
-             ein vorderer Slot spart Akku."
-                .into(),
+            tr!(
+                "USB-A-Karte in einem hinteren Slot erhöht den Standby-Verbrauch – \
+                 ein vorderer Slot spart Akku.",
+                "A USB-A card in a rear slot raises the standby power draw – \
+                 a front slot saves battery."
+            ),
         );
     }
     if let Some(p) = pd.filter(|p| p.power_role == PowerRole::Sink && p.partner == Partner::Source) {
         if !p.pd_contract {
-            push(Severity::Warning, "Ladegerät ohne USB PD – nur 5 V, lädt sehr langsam.".into());
+            push(
+                Severity::Warning,
+                tr!(
+                    "Ladegerät ohne USB PD – nur 5 V, lädt sehr langsam.",
+                    "Charger without USB PD – only 5 V, charges very slowly."
+                ),
+            );
         } else if p.power_w < WEAK_CHARGER_W {
             push(
                 Severity::Warning,
-                format!("Ladegerät liefert nur {:.0} W – unter Last kann der Akku sinken.", p.power_w),
+                tr!(
+                    "Ladegerät liefert nur {:.0} W – unter Last kann der Akku sinken.",
+                    "Charger delivers only {:.0} W – under load the battery may drain.",
+                    p.power_w
+                ),
             );
         }
     }
     if card.confidence == Confidence::Likely && card.usb_id.is_some() && !calibrated {
         push(
             Severity::Info,
-            "USB-Port dieses Slots ist nicht kalibriert – Zuordnung über PD-Status abgeleitet.".into(),
+            tr!(
+                "USB-Port dieses Slots ist nicht kalibriert – Zuordnung über PD-Status abgeleitet.",
+                "This slot's USB port is not calibrated – card derived from the PD state."
+            ),
         );
     }
     out
