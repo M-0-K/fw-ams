@@ -32,9 +32,15 @@ pub fn test_notification(app: AppHandle) -> Result<(), String> {
     app.notification()
         .builder()
         .title("fw-ams")
-        .body("Benachrichtigungen funktionieren.")
+        .body(fw_ams_i18n::tr("Benachrichtigungen funktionieren.", "Notifications work."))
         .show()
         .map_err(|e| e.to_string())
+}
+
+/// Language the UI should use ("system" resolved by the backend, same as for notifications)
+#[tauri::command]
+pub fn get_language() -> fw_ams_i18n::Lang {
+    fw_ams_i18n::lang()
 }
 
 #[tauri::command]
@@ -134,6 +140,6 @@ pub fn open_pawnio_site() -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        Err("Nur unter Windows verfügbar".into())
+        Err(fw_ams_i18n::tr!("Nur unter Windows verfügbar", "Only available on Windows"))
     }
 }

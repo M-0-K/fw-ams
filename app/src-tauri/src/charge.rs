@@ -7,6 +7,7 @@
 //! stops managing the limit, or on a reset, that value goes back to the EC.
 
 use crate::settings::BatterySettings;
+use fw_ams_i18n::tr;
 use crate::store;
 use fw_ams_core::model::Snapshot;
 use fw_ams_core::Collector;
@@ -262,7 +263,10 @@ impl ChargeController {
                     Err(e) => {
                         log::warn!("charge limit restore: {e}");
                         self.restore_failed = true;
-                        self.view.max.error = Some(format!("Ursprüngliches Limit nicht wiederhergestellt: {e}"));
+                        self.view.max.error = Some(tr!(
+                            "Ursprüngliches Limit nicht wiederhergestellt: {e}",
+                            "Original limit not restored: {e}"
+                        ));
                     }
                 }
             }
@@ -315,7 +319,7 @@ impl ChargeController {
             }
             (Some(_), Some(a)) => {
                 p.status = ParamStatus::Limited;
-                p.error = Some(format!("EC meldet {a:.0} %"));
+                p.error = Some(tr!("EC meldet {a:.0} %", "EC reports {a:.0} %"));
             }
             (Some(_), None) => p.status = ParamStatus::Unverified,
             (None, _) => p.status = ParamStatus::Default,
@@ -326,7 +330,7 @@ impl ChargeController {
         if !self.mock {
             collector
                 .and_then(|c| c.ec())
-                .ok_or("Kein EC-Zugriff")?
+                .ok_or_else(|| tr!("Kein EC-Zugriff", "No EC access"))?
                 .charge_limit_override()?;
         }
         log::info!("charge to 100 % once");
@@ -357,7 +361,10 @@ impl ChargeController {
     pub fn restore(&mut self, collector: Option<&Collector>) -> Result<String, String> {
         let ec = collector.and_then(|c| c.ec());
         if !self.mock && ec.is_none() {
-            return Err("Kein EC-Zugriff – das Ladelimit gilt bis zur nächsten Änderung im BIOS.".into());
+            return Err(tr!(
+                "Kein EC-Zugriff – das Ladelimit gilt bis zur nächsten Änderung im BIOS.",
+                "No EC access – the charge limit stays until it is changed in the BIOS."
+            ));
         }
         let mut done = vec![];
         match self.original.charge_limit {
@@ -366,14 +373,14 @@ impl ChargeController {
                     ec.set_charge_limit(min, max)?;
                 }
                 self.set_original(None);
-                done.push(format!("Ladelimit auf {max} % zurückgesetzt"));
+                done.push(tr!("Ladelimit auf {max} % zurückgesetzt", "Charge limit reset to {max} %"));
             }
-            None => done.push("Ladelimit war unverändert".into()),
+            None => done.push(tr!("Ladelimit war unverändert", "Charge limit was unchanged")),
         }
         if let Some(ec) = ec {
             ec.set_charge_current_limit(None)?;
         }
-        done.push("Ladestrom ohne Limit".into());
+        done.push(tr!("Ladestrom ohne Limit", "Charge current unlimited"));
         self.sent_limit = None;
         self.sent_current = None;
         self.full_once = None;

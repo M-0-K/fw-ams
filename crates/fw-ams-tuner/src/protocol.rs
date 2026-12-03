@@ -4,6 +4,7 @@
 //! are never exposed over the pipe.
 
 use crate::types::{TunerConfig, TunerState};
+use fw_ams_i18n::Lang;
 use serde::{Deserialize, Serialize};
 
 pub const PIPE_NAME: &str = r"\\.\pipe\fw-ams-tuner";
@@ -19,6 +20,8 @@ pub enum Request {
     Reset,
     /// Raw PM table for diagnostics
     PmDump,
+    /// Language of the event log and error texts; answered like `GetState`
+    SetLanguage { lang: Lang },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,6 +35,14 @@ pub enum Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn set_language_wire_format() {
+        let r = Request::SetLanguage { lang: Lang::En };
+        let json = serde_json::to_string(&r).unwrap();
+        assert_eq!(json, r#"{"cmd":"setLanguage","lang":"en"}"#);
+        assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), r);
+    }
 
     #[test]
     fn roundtrip() {

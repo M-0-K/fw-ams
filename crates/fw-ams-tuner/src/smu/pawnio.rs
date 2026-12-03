@@ -6,6 +6,7 @@
 //! Opening the driver requires administrator rights; the fw-ams service runs as LocalSystem.
 
 use super::{SmuBackend, SmuError};
+use fw_ams_i18n::tr;
 use crate::pm_table::{qwords_to_bytes, READ_BYTES};
 use libloading::Library;
 use std::ffi::{c_char, c_void, CString};
@@ -84,10 +85,11 @@ impl PawnIo {
         let lib = library_candidates()
             .into_iter()
             .find_map(|p| unsafe { Library::new(&p) }.ok())
-            .ok_or_else(|| SmuError::DriverMissing("PawnIOLib.dll nicht gefunden".into()))?;
+            .ok_or_else(|| SmuError::DriverMissing(tr!("PawnIOLib.dll nicht gefunden", "PawnIOLib.dll not found")))?;
         let module_path = find_module().ok_or_else(|| {
-            SmuError::ModuleMissing(format!(
+            SmuError::ModuleMissing(tr!(
                 "{MODULE_FILE} nicht gefunden (gesucht: {})",
+                "{MODULE_FILE} not found (searched: {})",
                 module_candidates()
                     .iter()
                     .map(|p| p.display().to_string())
@@ -119,16 +121,18 @@ impl PawnIo {
             let mut handle: Handle = std::ptr::null_mut();
             let hr = open(&mut handle);
             if hr < 0 {
-                return Err(SmuError::DriverMissing(format!(
+                return Err(SmuError::DriverMissing(tr!(
                     "Treiber lässt sich nicht öffnen (HRESULT 0x{:08X}; Admin-Rechte?)",
+                    "Driver cannot be opened (HRESULT 0x{:08X}; admin rights?)",
                     hr as u32
                 )));
             }
             let hr = load(handle, blob.as_ptr(), blob.len());
             if hr < 0 {
                 close(handle);
-                return Err(SmuError::ModuleMissing(format!(
+                return Err(SmuError::ModuleMissing(tr!(
                     "Modul wird nicht geladen (HRESULT 0x{:08X}, CPU nicht unterstützt oder Signatur ungültig)",
+                    "Module is not loaded (HRESULT 0x{:08X}, CPU not supported or signature invalid)",
                     hr as u32
                 )));
             }

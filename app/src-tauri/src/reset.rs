@@ -16,6 +16,7 @@ use crate::settings::{BatterySettings, Settings};
 use crate::state::AppState;
 use crate::store::{self, Paths};
 use fw_ams_core::Collector;
+use fw_ams_i18n::tr;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use ts_rs::TS;
@@ -91,22 +92,32 @@ pub fn run(app: &AppHandle, state: &AppState, req: ResetRequest) -> ResetReport 
                 ..old.clone()
             }
         };
-        let label = if req.factory { "Einstellungen" } else { "Erweiterte Funktionen" };
+        let label = if req.factory {
+            tr("Einstellungen", "Settings")
+        } else {
+            tr("Erweiterte Funktionen", "Advanced features")
+        };
         let detail = match (req.factory, old.autostart && !new.autostart) {
-            (true, true) => "Werkseinstellungen, Autostart-Eintrag entfernt".to_string(),
-            (true, false) => "Werkseinstellungen".to_string(),
-            (false, _) => "ausgeschaltet – fw-ams überwacht nur noch".to_string(),
+            (true, true) => tr!("Werkseinstellungen, Autostart-Eintrag entfernt", "Factory settings, autostart entry removed"),
+            (true, false) => tr!("Werkseinstellungen", "Factory settings"),
+            (false, _) => tr!("ausgeschaltet – fw-ams überwacht nur noch", "switched off – fw-ams only monitors now"),
         };
         report.outcome(label, state.commit_settings(app, new).map(|_| detail));
-        report.outcome("Akku", charge.restore(collector.as_ref()));
+        report.outcome(tr("Akku", "Battery"), charge.restore(collector.as_ref()));
     }
 
     let saver = if state.saver.lock().unwrap().stop(&state.tuner) {
-        (StepResult::Done, "beendet, vorheriger Windows-Energiemodus wiederhergestellt")
+        (
+            StepResult::Done,
+            tr(
+                "beendet, vorheriger Windows-Energiemodus wiederhergestellt",
+                "ended, previous Windows power mode restored",
+            ),
+        )
     } else {
-        (StepResult::Skipped, "war nicht aktiv")
+        (StepResult::Skipped, tr("war nicht aktiv", "was not active"))
     };
-    report.push("Energiesparmodus", saver.0, saver.1.to_string());
+    report.push(tr("Energiesparmodus", "Power saver"), saver.0, saver.1.to_string());
 
     tuner_steps(state, req, &mut report);
 
@@ -114,7 +125,7 @@ pub fn run(app: &AppHandle, state: &AppState, req: ResetRequest) -> ResetReport 
         let mut cards = state.cards.lock().unwrap();
         cards.forget(None);
         state.save_cards(&cards);
-        report.push("Gemerkte Karten", StepResult::Done, "gelöscht".to_string());
+        report.push(tr("Gemerkte Karten", "Remembered cards"), StepResult::Done, tr!("gelöscht", "deleted"));
     }
     state.wake.notify();
     log::info!("reset ({req:?}): {:?}", report.steps);
@@ -125,50 +136,66 @@ fn tuner_steps(state: &AppState, req: ResetRequest, report: &mut ResetReport) {
     const LABEL: &str = "CPU-Tuning";
     let tuner = &state.tuner;
     if tuner.is_mock() {
-        report.outcome(LABEL, tuner.reset().map(|_| "Simulation zurückgesetzt".into()));
+        report.outcome(LABEL, tuner.reset().map(|_| tr!("Simulation zurückgesetzt", "Simulation reset")));
         return;
     }
     let setup = tuner.setup();
     if !setup.service_installed {
-        report.push(LABEL, StepResult::Skipped, "Hilfsdienst nicht installiert – nichts verändert".to_string());
+        report.push(
+            LABEL,
+            StepResult::Skipped,
+            tr!("Hilfsdienst nicht installiert – nichts verändert", "Helper service not installed – nothing changed"),
+        );
     } else if setup.service_running {
         report.outcome(
             LABEL,
             tuner.reset().map(|_| {
-                "Profile geleert, Powerlimits, Curve Optimizer und Windows-Energieplan auf Standard".into()
+                tr!(
+                    "Profile geleert, Powerlimits, Curve Optimizer und Windows-Energieplan auf Standard",
+                    "Profiles cleared, power limits, Curve Optimizer and Windows power plan back to default"
+                )
             }),
         );
     } else if req.remove_service {
         report.push(
             LABEL,
             StepResult::Skipped,
-            "Hilfsdienst läuft nicht – die Deinstallation stellt den Energieplan wieder her, \
-             SMU-Werte gelten nur bis zum Neustart"
-                .to_string(),
+            tr!(
+                "Hilfsdienst läuft nicht – die Deinstallation stellt den Energieplan wieder her, \
+                 SMU-Werte gelten nur bis zum Neustart",
+                "Helper service not running – uninstalling restores the power plan, \
+                 SMU values only last until the next restart"
+            ),
         );
     } else {
         report.push(
             LABEL,
             StepResult::Failed,
-            "Hilfsdienst installiert, aber nicht erreichbar – gespeicherte Profile würden beim \
-             nächsten Start wieder angewendet. Hilfsdienst mit entfernen."
-                .to_string(),
+            tr!(
+                "Hilfsdienst installiert, aber nicht erreichbar – gespeicherte Profile würden beim \
+                 nächsten Start wieder angewendet. Hilfsdienst mit entfernen.",
+                "Helper service installed but not reachable – stored profiles would be applied \
+                 again on the next start. Remove the helper service as well."
+            ),
         );
     }
 
     if req.remove_service && setup.service_installed {
         report.outcome(
-            "Hilfsdienst",
+            tr("Hilfsdienst", "Helper service"),
             tuner
                 .uninstall(true)
-                .map(|_| "entfernt, Profile und Protokoll gelöscht".into()),
+                .map(|_| tr!("entfernt, Profile und Protokoll gelöscht", "removed, profiles and log deleted")),
         );
     }
     if req.factory && setup.pawnio_installed {
         report.push(
-            "PawnIO-Treiber",
+            tr("PawnIO-Treiber", "PawnIO driver"),
             StepResult::Skipped,
-            "separat installiert – bei Bedarf unter Windows-Einstellungen → Apps deinstallieren".to_string(),
+            tr!(
+                "separat installiert – bei Bedarf unter Windows-Einstellungen → Apps deinstallieren",
+                "installed separately – uninstall under Windows Settings → Apps if needed"
+            ),
         );
     }
 }

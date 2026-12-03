@@ -147,7 +147,9 @@ pub fn uninstall(purge: bool) -> Result<(), String> {
         }
         let _ = std::fs::remove_dir(&data);
     }
-    restored.map(|_| ()).map_err(|e| format!("Energieplan nicht vollständig wiederhergestellt: {e}"))
+    restored
+        .map(|_| ())
+        .map_err(|e| fw_ams_i18n::tr!("Energieplan nicht vollständig wiederhergestellt: {e}", "Power plan not fully restored: {e}"))
 }
 
 define_windows_service!(ffi_service_main, service_main);

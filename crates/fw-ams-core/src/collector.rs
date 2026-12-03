@@ -8,6 +8,7 @@ use crate::source::ec::{
     self, EcSource, RawPdPower, RawPdState, RawPower, RawTemp, RawThermal, RawVersions, SmbiosInfo,
 };
 use crate::source::{os_info, usb};
+use fw_ams_i18n::tr;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Polls in a row without any EC answer before the EC counts as lost (e.g. after standby)
@@ -134,6 +135,10 @@ impl Collector {
     pub fn snapshot(&mut self) -> Snapshot {
         let mut s = self.read_snapshot();
         s.battery = self.battery_filter.filter(s.battery.take());
+        // The slot layout is built once; labels follow the current language
+        for l in s.slots.iter_mut().map(|x| &mut x.location).chain(s.ports.iter_mut().map(|p| &mut p.location)) {
+            l.relabel();
+        }
         s
     }
 
@@ -208,17 +213,24 @@ impl Collector {
             let ac = battery
                 .as_ref()
                 .is_some_and(|b| matches!(b.state, ChargeState::Charging | ChargeState::Idle));
-            let hint = "Kein Zugriff auf den Framework-EC. Aktuelles BIOS und das Framework \
-                        Driver Bundle (enthält den EC-Treiber) installieren – bis dahin werden \
-                        nur Windows-Akkuwerte angezeigt."
-                .to_string();
+            let hint = tr!(
+                "Kein Zugriff auf den Framework-EC. Aktuelles BIOS und das Framework \
+                 Driver Bundle (enthält den EC-Treiber) installieren – bis dahin werden \
+                 nur Windows-Akkuwerte angezeigt.",
+                "No access to the Framework EC. Install the latest BIOS and the Framework \
+                 Driver Bundle (contains the EC driver) – until then only Windows battery \
+                 values are shown."
+            );
             (battery, ac, None::<Thermal>, hint)
         };
 
         let hint = if self.smbios.is_framework {
             hint
         } else {
-            "Kein Framework-Gerät erkannt – nur allgemeine Akkuwerte verfügbar.".to_string()
+            tr!(
+                "Kein Framework-Gerät erkannt – nur allgemeine Akkuwerte verfügbar.",
+                "No Framework device detected – only generic battery values available."
+            )
         };
 
         Snapshot {
@@ -453,25 +465,25 @@ pub fn build_thermal(raw: RawThermal) -> Thermal {
     }
 }
 
-/// Friendly German names for the EC's sensor names (e.g. "cpu_f75303@4d")
+/// Friendly names for the EC's sensor names (e.g. "cpu_f75303@4d")
 pub fn sensor_label(name: &str) -> String {
     let n = name.to_ascii_lowercase();
     let label = if n.starts_with("cpu@") || n.contains("peci") || n == "cpu" {
         "CPU"
     } else if n.starts_with("cpu_") {
-        "CPU-Umgebung"
+        tr("CPU-Umgebung", "Near CPU")
     } else if n.contains("ddr") || n.contains("mem") {
-        "Arbeitsspeicher"
+        tr("Arbeitsspeicher", "Memory")
     } else if n.contains("local") {
         "Mainboard"
     } else if n.contains("batt") {
-        "Akku"
+        tr("Akku", "Battery")
     } else if n.contains("gpu") {
         "GPU"
     } else if n.contains("apu") {
         "APU"
     } else if n.contains("charger") {
-        "Ladeschaltung"
+        tr("Ladeschaltung", "Charger circuit")
     } else {
         return name.to_owned();
     };
@@ -479,6 +491,9 @@ pub fn sensor_label(name: &str) -> String {
 }
 
 fn fan_label(name: &str) -> String {
+    if fw_ams_i18n::lang() == fw_ams_i18n::Lang::En {
+        return name.to_owned();
+    }
     match name {
         "APU Fan" => "APU-Lüfter".into(),
         "Left Fan" => "Lüfter links".into(),

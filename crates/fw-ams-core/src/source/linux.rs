@@ -122,12 +122,18 @@ pub fn thermal() -> Option<Thermal> {
 pub fn access_hint() -> String {
     let dev = Path::new(CROS_EC_DEV);
     if !dev.exists() {
-        "Kein /dev/cros_ec gefunden. Kernel-Modul cros_ec_lpcs laden (Linux ≥ 5.19) – \
-         bis dahin werden sysfs-Werte angezeigt."
-            .into()
+        fw_ams_i18n::tr!(
+            "Kein /dev/cros_ec gefunden. Kernel-Modul cros_ec_lpcs laden (Linux ≥ 5.19) – \
+             bis dahin werden sysfs-Werte angezeigt.",
+            "No /dev/cros_ec found. Load the kernel module cros_ec_lpcs (Linux ≥ 5.19) – \
+             until then sysfs values are shown."
+        )
     } else {
-        "Kein Zugriff auf /dev/cros_ec. udev-Regel 99-fw-ams.rules installieren \
-         (TAG+=\"uaccess\") und neu anmelden – bis dahin werden sysfs-Werte angezeigt."
-            .into()
+        fw_ams_i18n::tr!(
+            "Kein Zugriff auf /dev/cros_ec. udev-Regel 99-fw-ams.rules installieren \
+             (TAG+=\"uaccess\") und neu anmelden – bis dahin werden sysfs-Werte angezeigt.",
+            "No access to /dev/cros_ec. Install the udev rule 99-fw-ams.rules \
+             (TAG+=\"uaccess\") and log in again – until then sysfs values are shown."
+        )
     }
 }

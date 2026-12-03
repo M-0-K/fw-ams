@@ -3,6 +3,7 @@
 
 use crate::settings::BatterySettings;
 use crate::tuner::Tuner;
+use fw_ams_i18n::tr;
 use fw_ams_core::saver::{SaverChange, SaverState};
 use fw_ams_core::Snapshot;
 use fw_ams_tuner::winpower::{self, PowerMode};
@@ -33,9 +34,10 @@ impl PowerSaver {
                 }
                 tuner.set_saver(true);
                 Some(Notice {
-                    title: "Energiesparmodus aktiv",
-                    body: format!(
+                    title: tr("Energiesparmodus aktiv", "Power saver active"),
+                    body: tr!(
                         "Akku unter {} % – Energieeffizienz und Sparprofil sind aktiv.",
+                        "Battery below {} % – best power efficiency and the saver profile are active.",
                         cfg.saver_percent
                     ),
                 })
@@ -43,8 +45,8 @@ impl PowerSaver {
             SaverChange::Deactivate => {
                 self.leave(tuner);
                 Some(Notice {
-                    title: "Energiesparmodus beendet",
-                    body: "Vorheriger Energiemodus wiederhergestellt.".into(),
+                    title: tr("Energiesparmodus beendet", "Power saver ended"),
+                    body: tr!("Vorheriger Energiemodus wiederhergestellt.", "Previous power mode restored."),
                 })
             }
         }

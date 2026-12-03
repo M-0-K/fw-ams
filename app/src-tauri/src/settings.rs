@@ -2,6 +2,7 @@
 
 use crate::store;
 use fw_ams_core::alerts::AlertSettings;
+use fw_ams_i18n::LanguageSetting;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use ts_rs::TS;
@@ -35,7 +36,7 @@ pub struct BatterySettings {
     /// Power saver below `saver_percent` on battery
     pub saver: bool,
     pub saver_percent: u8,
-    /// Saver also switches the Windows power mode to "Beste Energieeffizienz"
+    /// Saver also switches the Windows power mode to "best power efficiency"
     pub saver_power_mode: bool,
 }
 
@@ -65,6 +66,8 @@ pub struct Settings {
     /// When started by autostart, stay in the tray
     pub start_minimized: bool,
     pub theme: Theme,
+    /// User interface language; `system` follows the OS (German for German locales, else English)
+    pub language: LanguageSetting,
     /// Time span of the live charts on the Advanced page, minutes
     pub chart_window_min: u16,
     pub alerts: AlertSettings,
@@ -79,6 +82,7 @@ impl Default for Settings {
             autostart: false,
             start_minimized: true,
             theme: Theme::System,
+            language: LanguageSetting::System,
             chart_window_min: 10,
             alerts: AlertSettings::default(),
             battery: BatterySettings::default(),

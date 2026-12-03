@@ -12,15 +12,18 @@ import Live from "./advanced/Live";
 import Setup from "./advanced/Setup";
 import { modeLabel, slotLabel, type Run } from "./advanced/shared";
 import Tuning from "./advanced/Tuning";
+import { na } from "../format";
+import { tr } from "../i18n";
 
-const tabs = [
-  { id: "live", label: "Live-Analyse" },
-  { id: "power", label: "Leistung & Takt" },
-  { id: "voltage", label: "Spannung" },
-  { id: "battery", label: "Akkupflege" },
-  { id: "events", label: "Ereignisse" },
-] as const;
-type Tab = (typeof tabs)[number]["id"];
+const tabs = () =>
+  [
+    { id: "live", label: tr("Live-Analyse", "Live analysis") },
+    { id: "power", label: tr("Leistung & Takt", "Power & clock") },
+    { id: "voltage", label: tr("Spannung", "Voltage") },
+    { id: "battery", label: tr("Akkupflege", "Battery care") },
+    { id: "events", label: tr("Ereignisse", "Events") },
+  ] as const;
+type Tab = ReturnType<typeof tabs>[number]["id"];
 
 export default function AdvancedPage({ s }: { s: Snapshot }) {
   const { view, history } = useTuner();
@@ -32,7 +35,7 @@ export default function AdvancedPage({ s }: { s: Snapshot }) {
   const [busy, setBusy] = useState(false);
   const [msg, flash] = useFlash();
 
-  if (!view) return <div className="card text-slate-400">Verbinde mit dem Tuner…</div>;
+  if (!view) return <div className="card text-slate-400">{tr("Verbinde mit dem Tuner…", "Connecting to the tuner…")}</div>;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(view.state.config);
 
   const run: Run = async (what, ok) => {
@@ -55,7 +58,7 @@ export default function AdvancedPage({ s }: { s: Snapshot }) {
       <Setup view={view} busy={busy} run={run} />
 
       <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
-        {tabs.map((t) => (
+        {tabs().map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -69,13 +72,13 @@ export default function AdvancedPage({ s }: { s: Snapshot }) {
           >
             {t.label}
             {dirty && (t.id === "power" || t.id === "voltage") && (
-              <span className="ml-1 text-amber-500" title="Nicht übernommene Änderungen">
+              <span className="ml-1 text-amber-500" title={tr("Nicht übernommene Änderungen", "Changes not applied")}>
                 ●
               </span>
             )}
           </button>
         ))}
-        {busy && <span className="ml-auto text-sm text-slate-500">Bitte warten…</span>}
+        {busy && <span className="ml-auto text-sm text-slate-500">{tr("Bitte warten…", "Please wait…")}</span>}
       </div>
 
       {tab === "live" && (
@@ -111,21 +114,23 @@ function Header({ view, s }: { view: TunerView; s: Snapshot }) {
     <div className="card grid grid-cols-2 gap-4 md:grid-cols-5">
       <Stat
         label="CPU"
-        value={<span className="text-base">{cpu?.name ?? "n/v"}</span>}
-        sub={cpu ? `${cpu.family} · ${cpu.cores} Kerne / ${cpu.threads} Threads` : undefined}
+        value={<span className="text-base">{cpu?.name ?? na()}</span>}
+        sub={cpu ? `${cpu.family} · ${cpu.cores} ${tr("Kerne", "cores")} / ${cpu.threads} Threads` : undefined}
       />
       <Stat
         label="SMU"
-        value={cpu?.smuVersion ?? "n/v"}
+        value={cpu?.smuVersion ?? na()}
         sub={
           cpu?.pmTableVersion != null
-            ? `PM-Tabelle 0x${cpu.pmTableVersion.toString(16).toUpperCase()}${cpu.pmTableFull ? "" : " (Kernwerte unbekannt)"}`
+            ? `${tr("PM-Tabelle", "PM table")} 0x${cpu.pmTableVersion.toString(16).toUpperCase()}${
+                cpu.pmTableFull ? "" : tr(" (Kernwerte unbekannt)", " (core values unknown)")
+              }`
             : undefined
         }
       />
-      <Stat label="Energiequelle" value={s.charger.acPresent ? "Netzteil" : "Akku"} />
-      <Stat label="Aktives Profil" value={slotLabel[st.activeSlot]} />
-      <Stat label="Windows-Energiemodus" value={view.powerMode ? modeLabel(view.powerMode) : "n/v"} />
+      <Stat label={tr("Energiequelle", "Power source")} value={s.charger.acPresent ? tr("Netzteil", "AC") : tr("Akku", "Battery")} />
+      <Stat label={tr("Aktives Profil", "Active profile")} value={slotLabel[st.activeSlot]} />
+      <Stat label={tr("Windows-Energiemodus", "Windows power mode")} value={view.powerMode ? modeLabel(view.powerMode) : na()} />
     </div>
   );
 }

@@ -5,20 +5,32 @@ use fw_ams_core::model::{ChargeState, Snapshot};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use crate::flyout;
+use fw_ams_i18n::tr;
 use tauri::{AppHandle, Manager};
 
 const TRAY_ID: &str = "main";
 
-pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Öffnen", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let show = MenuItem::with_id(app, "show", tr("Öffnen", "Open"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", tr("Beenden", "Quit"), true, None::<&str>)?;
     // AppIndicator has no hover events, so offer the flyout in the menu there
-    let menu = if cfg!(target_os = "linux") {
-        let quick = MenuItem::with_id(app, "flyout", "Schnellübersicht", true, None::<&str>)?;
-        Menu::with_items(app, &[&quick, &show, &quit])?
+    if cfg!(target_os = "linux") {
+        let quick = MenuItem::with_id(app, "flyout", tr("Schnellübersicht", "Quick view"), true, None::<&str>)?;
+        Menu::with_items(app, &[&quick, &show, &quit])
     } else {
-        Menu::with_items(app, &[&show, &quit])?
-    };
+        Menu::with_items(app, &[&show, &quit])
+    }
+}
+
+/// Menu texts again in the current language
+pub fn relabel(app: &AppHandle) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let menu = menu(app)?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
@@ -68,9 +80,9 @@ pub fn status_line(s: &Snapshot) -> String {
     let mut parts = vec![];
     if let Some(b) = &s.battery {
         let state = match b.state {
-            ChargeState::Charging => "lädt",
-            ChargeState::Discharging => "Akku",
-            ChargeState::Idle => "Netz",
+            ChargeState::Charging => tr("lädt", "charging"),
+            ChargeState::Discharging => tr("Akku", "battery"),
+            ChargeState::Idle => tr("Netz", "AC"),
             ChargeState::Unknown => "",
         };
         let power = b.power_w.map(|w| format!(" {w:+.1} W")).unwrap_or_default();

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { HistorySample } from "../bindings/HistorySample";
-import { num } from "../format";
+import { num, time } from "../format";
+import { tr } from "../i18n";
 
 export type Series = {
   label: string;
@@ -210,7 +211,7 @@ export default function LineChart({
             {spanLabel(span)}
           </text>
           <text x={width - PAD.right} y={height - 4} textAnchor="end" className="fill-slate-500 text-[10px]">
-            jetzt
+            {tr("jetzt", "now")}
           </text>
           <defs>
             <clipPath id={clipId}>
@@ -269,7 +270,7 @@ export default function LineChart({
           />
           {n === 0 && (
             <text x={PAD.left + plotW / 2} y={PAD.top + plotH / 2} textAnchor="middle" className="fill-slate-400 text-xs">
-              Sammle Daten…
+              {tr("Sammle Daten…", "Collecting data…")}
             </text>
           )}
         </svg>
@@ -278,7 +279,7 @@ export default function LineChart({
             className="pointer-events-none absolute top-1 z-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md dark:border-slate-700 dark:bg-slate-800"
             style={x(shown.t) > width / 2 ? { right: width - x(shown.t) + 8 } : { left: x(shown.t) + 8 }}
           >
-            <div className="mb-1 text-slate-500">{new Date(shown.t).toLocaleTimeString("de-DE")}</div>
+            <div className="mb-1 text-slate-500">{time(shown.t)}</div>
             {series.map((s) => (
               <div key={s.label} className="flex items-center justify-between gap-4">
                 <span className="flex items-center gap-1.5">

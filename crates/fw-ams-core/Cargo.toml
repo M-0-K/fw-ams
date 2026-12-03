@@ -6,6 +6,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+fw-ams-i18n.workspace = true
 framework_lib.workspace = true
 dmidecode = { version = "1", default-features = false }
 serde.workspace = true

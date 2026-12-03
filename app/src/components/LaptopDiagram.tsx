@@ -1,6 +1,7 @@
 import type { Slot } from "../bindings/Slot";
 import { cardStyle } from "../format";
 import { isSilent, slotRows } from "../slots";
+import { tr } from "../i18n";
 
 const KEY_ROWS = [14, 14, 13, 12, 8];
 
@@ -27,7 +28,9 @@ export default function LaptopDiagram({
       <button
         key={slot.number}
         onClick={() => onSelect?.(slot.number)}
-        title={`${slot.location.label}: ${slot.card.name}${silent ? " (gemerkt, meldet sich gerade nicht)" : ""}`}
+        title={`${slot.location.label}: ${slot.card.name}${
+          silent ? tr(" (gemerkt, meldet sich gerade nicht)", " (remembered, not reporting right now)") : ""
+        }`}
         className={`relative flex ${compact ? "h-11 w-16 text-xs" : "h-16 w-24 text-sm"} items-center justify-center font-bold shadow-md transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent ${
           side === "left" ? "rounded-l-xl rounded-r-md" : "rounded-r-xl rounded-l-md"
         } ${style.color} ${
@@ -45,7 +48,7 @@ export default function LaptopDiagram({
           <span className="absolute right-1.5 top-0.5 text-[10px] font-normal">?</span>
         )}
         {silent && (
-          <span className="absolute right-1.5 top-0.5 text-[10px] font-normal" aria-label="gemerkt">
+          <span className="absolute right-1.5 top-0.5 text-[10px] font-normal" aria-label={tr("gemerkt", "remembered")}>
             ↺
           </span>
         )}
@@ -63,8 +66,8 @@ export default function LaptopDiagram({
       <div
         className={`relative ${compact ? "h-52 w-72" : "h-80 w-[26rem]"} max-w-full rounded-2xl border-2 border-slate-300 bg-slate-100 shadow-inner dark:border-slate-600 dark:bg-slate-800`}
       >
-        <div className="mx-auto mt-1 h-1.5 w-2/3 rounded-full bg-slate-300 dark:bg-slate-600" title="Scharnier" />
-        <div className="text-center text-[10px] uppercase tracking-widest text-slate-400">hinten</div>
+        <div className="mx-auto mt-1 h-1.5 w-2/3 rounded-full bg-slate-300 dark:bg-slate-600" title={tr("Scharnier", "Hinge")} />
+        <div className="text-center text-[10px] uppercase tracking-widest text-slate-400">{tr("hinten", "rear")}</div>
 
         {/* keyboard */}
         <div className="mx-auto mt-2 flex w-[62%] flex-col gap-[3px]">
@@ -81,7 +84,9 @@ export default function LaptopDiagram({
         <div
           className={`absolute bottom-6 left-1/2 ${compact ? "h-10 w-24" : "h-16 w-36"} -translate-x-1/2 rounded-lg border border-slate-300 bg-slate-200/70 dark:border-slate-600 dark:bg-slate-700/60`}
         />
-        <div className="absolute inset-x-0 bottom-1 text-center text-[10px] uppercase tracking-widest text-slate-400">vorne</div>
+        <div className="absolute inset-x-0 bottom-1 text-center text-[10px] uppercase tracking-widest text-slate-400">
+          {tr("vorne", "front")}
+        </div>
 
         {/* cards sticking out of both sides */}
         <div
