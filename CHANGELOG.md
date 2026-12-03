@@ -3,7 +3,15 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.3.0] – 2026-12-03
+
+### Neu
+- **Englische Oberfläche:** fw-ams gibt es jetzt auf Deutsch und Englisch – Oberfläche,
+  Schnellansicht, Tray-Menü, Benachrichtigungen, Kartennamen und Hinweise, Fehlermeldungen,
+  Rücksetz-Bericht und das Ereignisprotokoll des Tuners. Standard ist die Sprache des
+  Betriebssystems (Deutsch bei deutschem Gebietsschema, sonst Englisch); umstellbar unter
+  Einstellungen → Darstellung → Sprache. Zahlen, Uhrzeiten und Dezimaleingaben folgen der Sprache.
+  Den Installer gibt es ebenfalls auf Deutsch und Englisch, die README zusätzlich auf Englisch.
 
 ### Geändert
 - Live-Diagramme skalieren die y-Achse nach den angezeigten Werten: Temperatur und Takt beginnen
@@ -60,5 +68,6 @@ Erste öffentliche Version.
 - Vollständiges Zurücksetzen: Erweiterte Funktionen aus, Werkseinstellungen und Deinstallation
   stellen alle Originalwerte wieder her
 
+[0.3.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.3.0
 [0.2.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.2.0
 [0.1.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.1.0

@@ -1422,7 +1422,7 @@ dependencies = [
 
 [[package]]
 name = "fw-ams-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fw-ams-core",
  "fw-ams-i18n",
@@ -1441,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "fw-ams-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "framework_lib",
  "fw-ams-core",
@@ -1453,7 +1453,7 @@ dependencies = [
 
 [[package]]
 name = "fw-ams-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dmidecode",
  "framework_lib",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "fw-ams-i18n"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "sys-locale",
@@ -1478,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "fw-ams-service"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fw-ams-i18n",
  "fw-ams-tuner",
@@ -1491,7 +1491,7 @@ dependencies = [
 
 [[package]]
 name = "fw-ams-tuner"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fw-ams-i18n",
  "libloading 0.8.9",
