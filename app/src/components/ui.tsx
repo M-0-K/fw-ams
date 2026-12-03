@@ -118,8 +118,12 @@ export function Notice({ tone = "info", children, className = "" }: { tone?: Ton
   return <div className={`rounded-xl border p-3 text-sm ${tones[tone]} ${className}`}>{children}</div>;
 }
 
+/** Message text; a function is read at render time, so it follows a language switch */
+export type FlashText = string | (() => string);
+type Flash = { text: FlashText; error?: boolean };
+
 /** Small status message in the bottom right corner, e.g. "Gespeichert ✓" */
-export function Toast({ msg }: { msg: { text: string; error?: boolean } | null }) {
+export function Toast({ msg }: { msg: Flash | null }) {
   if (!msg) return null;
   return (
     <div
@@ -128,14 +132,14 @@ export function Toast({ msg }: { msg: { text: string; error?: boolean } | null }
         msg.error ? "bg-red-600 text-white" : "bg-slate-800 text-white dark:bg-slate-700"
       }`}
     >
-      {msg.text}
+      {typeof msg.text === "function" ? msg.text() : msg.text}
     </div>
   );
 }
 
 /** Status message that clears itself after a few seconds */
-export function useFlash(): [{ text: string; error?: boolean } | null, (text: string, error?: boolean) => void] {
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+export function useFlash(): [Flash | null, (text: FlashText, error?: boolean) => void] {
+  const [msg, setMsg] = useState<Flash | null>(null);
   useEffect(() => {
     if (!msg) return;
     const t = window.setTimeout(() => setMsg(null), msg.error ? 8000 : 3000);

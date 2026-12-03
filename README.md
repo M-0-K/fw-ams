@@ -16,7 +16,8 @@ mit Tray-Schnellansicht, Benachrichtigungen, Akkupflege und optionalem CPU-Tunin
 [Funktionen](#funktionen) ·
 [Installation](#installation) ·
 [Zurücksetzen](#zurücksetzen-und-deinstallieren) ·
-[Mitmachen](CONTRIBUTING.md)
+[Mitmachen](CONTRIBUTING.md) ·
+[English](README.en.md)
 
 </div>
 
@@ -25,7 +26,7 @@ mit Tray-Schnellansicht, Benachrichtigungen, Akkupflege und optionalem CPU-Tunin
 > temperatures and fans, and which expansion card sits in which slot. Optional extras (Windows):
 > charge limit and charge current, a low-battery power saver, and AMD Ryzen AI power limits, Tctl
 > and Curve Optimizer through a small helper service. Everything can be reverted with one click.
-> The user interface is in German.
+> The user interface is available in English and German – see the [English README](README.en.md).
 
 > [!NOTE]
 > fw-ams ist ein Community-Projekt und steht in keiner Verbindung zu Framework Computer Inc.
@@ -178,8 +179,9 @@ als [Issue](https://github.com/M-0-K/fw-ams/issues/new/choose) melden – mit de
 **Ein Tuning-Wert steht auf „begrenzt“** – BIOS bzw. Firmware lassen diesen Wert nicht zu, die
 Hardware hält ihren eigenen. Das ist kein Fehler von fw-ams.
 
-**Gibt es eine englische Oberfläche?** – Noch nicht. Übersetzungen sind willkommen,
-siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+**Gibt es eine englische Oberfläche?** – Ja. fw-ams folgt der Sprache des Betriebssystems
+(Deutsch bei deutschem Gebietsschema, sonst Englisch); umstellen unter **Einstellungen →
+Darstellung → Sprache**. Weitere Sprachen sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Mitmachen
 

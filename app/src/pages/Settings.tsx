@@ -86,7 +86,8 @@ export default function SettingsPage() {
     const next = { ...settings, ...patch };
     setLocal(next);
     setSettings(next)
-      .then(() => flash(tr("Gespeichert ✓", "Saved ✓")))
+      // Read when shown: after switching the language the message is already in the new one
+      .then(() => flash(() => tr("Gespeichert ✓", "Saved ✓")))
       .catch((e) => flash(tr(`Fehler beim Speichern: ${e}`, `Saving failed: ${e}`), true));
   };
   const a = settings.alerts;

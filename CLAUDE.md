@@ -1,7 +1,7 @@
 # fw-ams: Hinweise für KI-Assistenten
 
 Monitoring für Framework-Laptops (Akku, USB-C PD, Thermik, Expansion Cards), Windows + Linux.
-Rust-Kern + Tauri-v2-App (React 19, Tailwind v4). **UI-Texte Deutsch, Code und Kommentare Englisch.**
+Rust-Kern + Tauri-v2-App (React 19, Tailwind v4). **UI-Texte immer als Paar Deutsch/Englisch (`tr("…", "…")`), Code und Kommentare Englisch.**
 Lizenz GPL-3.0-or-later. Nutzerdoku: README.md, Entwicklerdoku: docs/development.md. Hier nur, was man zum schnellen Weiterentwickeln braucht.
 
 ## Karte
@@ -28,7 +28,9 @@ Lizenz GPL-3.0-or-later. Nutzerdoku: README.md, Entwicklerdoku: docs/development
 | `.../charge.rs`, `tuner.rs`, `saver.rs` | Ladelimit/-strom mit Statusmodell und gemerktem Original; Tuner-Anbindung, Verlauf (30 min, nach Zeit gekürzt); Sparmodus |
 | `.../reset.rs`, `store.rs` | Zusatzfunktionen aus / Werksreset mit Bericht je Schritt; JSON-Dateien im App-Config-Dir |
 | `.../tray.rs`, `flyout.rs` | Tray-Icon, Hover-Flyout (Breite `WIDTH` hier **und** in `Flyout.tsx`) |
-| `.../settings.rs` | `Settings` (+ `Theme`), JSON in App-Config-Dir, `sanitized()` klemmt Werte |
+| `.../settings.rs` | `Settings` (+ `Theme`, `language`), JSON in App-Config-Dir, `sanitized()` klemmt Werte |
+| `crates/fw-ams-i18n` | Sprache (`Lang`, `LanguageSetting`), `tr()`/`tr!()` für Backend-Texte, `with_lang` für Tests |
+| `app/src/i18n.ts` | `tr`, `locale`, `useLang` (Wurzel jedes Fensters), `localized` für Nachschlagetabellen |
 | `app/src/api.ts` | `useSnapshot`, `useSettings`, Settings-Commands |
 | `app/src/slots.ts` | `describe`, `flow`, `slotRows`: gemeinsam für Flyout, Diagramm, Ports |
 | `app/src/theme.ts` | Dark Mode (`.dark` auf `<html>`, Titelleiste, localStorage-Cache) |
@@ -42,7 +44,7 @@ Lizenz GPL-3.0-or-later. Nutzerdoku: README.md, Entwicklerdoku: docs/development
 `Collector` → Poller-Thread (`poller.rs`: Kartengedächtnis, Ladesteuerung, Alerts, Sparmodus) → Tray + Event `snapshot` → `useSnapshot()`.
 Weitere Events: `settings` (nach `set_settings`, für Live-Theme), `navigate` (Slotnummer, vom Flyout),
 `charge` (Ladesteuerung), `tuner` (1 Hz: `TunerView` + `HistorySample`).
-Commands: `get_snapshot`, `get_settings`, `set_settings`, `show_main(slot?)`, `test_notification`,
+Commands: `get_snapshot`, `get_settings`, `set_settings`, `get_language`, `show_main(slot?)`, `test_notification`,
 `forget_cards(slot?)`, `reset_system({factory, removeService})`, `get_charge_control`, `charge_full_once`,
 `get_tuner`, `get_setup`, `get_history`, `tuner_set_config`, `tuner_reset`, `tuner_install`, `tuner_uninstall`,
 `set_power_mode`, `open_pawnio_site`.
@@ -74,13 +76,18 @@ Tuner: App → Named Pipe `\\.\pipe\fw-ams-tuner` → `fw-ams-service` → `Engi
 - CSP verbietet Inline-Scripts. Theme-Flash wird deshalb in `main.tsx` über `applyCachedTheme()` verhindert.
 - Flyout: Fensterhöhe folgt dem Inhalt (ResizeObserver). Linux hat keine Tray-Hover-Events, dort öffnet das Menü die Schnellübersicht.
 - React 19: `useRef` braucht ein Argument (`useRef<T | undefined>(undefined)`).
-- Zahlen im UI immer über `num()`/`signed()` (de-DE, `n/v` bei fehlenden Werten).
+- Zahlen im UI immer über `num()`/`signed()` (Format der UI-Sprache, `na()` = „n/v“/„n/a“ bei fehlenden Werten), Uhrzeiten über `time()`. Eingabefelder akzeptieren Komma und Punkt (`parseNumber`).
+- Sprache: neue Texte immer `tr("Deutsch", "English")` (TS) bzw. `tr`/`tr!` (Rust). Modul-Konstanten mit Text als Funktion oder `localized(...)`, sonst bleiben sie in der Startsprache. Slot-/Port-Labels setzt `Collector::snapshot` je Poll neu (`Location::relabel`). Ereignisse im Tuner-Log behalten die Sprache, in der sie entstanden.
+- `tauri dev` startet nicht, wenn die installierte fw-ams läuft (Single-Instance je Identifier): zum Testen `--config` mit anderem `identifier` übergeben, Mock per `FW_AMS_MOCK=1`.
 - PD-Port-Index ist nicht die Slotnummer: Zuordnung steht in `cards/slots.rs`.
 - Dienst nimmt nur typisierte, geklemmte Werte an (`Engine::sanitize`), nie rohe SMU-Befehle. Pipe-DACL: SYSTEM, Admins, installierender Nutzer.
 - Gerät des Entwicklers ist Krackan Point (Ryzen AI 7 350, PM-Tabelle 0x650005): Kern-Offsets unbekannt, daher Kernwerte aus PDH.
 - Curve Optimizer ist nicht rücklesbar (Status „gesendet, nicht rücklesbar“); nach Absturz im Testlauf nie automatisch anwenden.
 - Windows-Energieplanwerte (EPP, Boost, max. Takt) sind dauerhaft, SMU-Werte nicht. Die Engine merkt sich Plan-Originale je AC/DC; `fw-ams-service uninstall` stellt sie wieder her, `--purge` löscht zusätzlich Profile und Log.
 - Ladelimit: Original steht in `charge-restore.json`, wird beim Ausschalten der Verwaltung zurückgeschrieben.
+- „Einmalig voll laden“: Jedes Setzen des Ladelimits löscht im EC die Override-Freigabe. Solange `full_once` läuft, schreibt `ChargeController` deshalb kein Limit, sondern sendet nach Ab-/Anstecken oder Standby erneut Override; Ende bei ≥ 99 %, nach 12 h oder wenn sich das Limit in den Einstellungen ändert (#5). Bit 7 (Override) wird beim Lesen des Limits ausmaskiert (`ec::strip_override`).
+- Akkuwerte laufen durch `BatteryFilter` (collector.rs): einzelne Fehlmessungen (0 mAh, Sprung > 15 Punkte in < 30 s, Akku kurz weg) werden bis zu 3 Polls durch den letzten guten Wert ersetzt – sonst falsche „Akku kritisch“-Meldungen (#6).
+- Live-Diagramme: y-Achse aus `scaleY` (LineChart.tsx), 4–6 runde Schritte; `zero={false}` für Temperatur/Takt; Referenzlinien weiten die Achse nur, wenn sie nahe an den Daten liegen, sonst abgeschnitten (#7).
 - Kartengedächtnis (`cards.json`) wird mit `--mock` nicht gespeichert. Leerer Slot zeigt nur USB-A/USB-C aus dem Gedächtnis, aktive Karten nie (die brauchen Strom, leer = wirklich leer).
 - EC nach Standby: `framework_lib` (gepatcht) öffnet das Treiber-Handle nach einem fehlgeschlagenen IOCTL neu. `Collector` gibt den EC nach 3 Polls ohne Antwort auf (Fallback auf OS-Werte, `retry_ec` alle 30 s). Der Poller erkennt Standby an einer Lücke in der Wanduhr, versucht den EC sofort neu und ruft `ChargeController::resync()`. Meldet der EC ein anderes Ladelimit als gesendet, wird es höchstens einmal pro Minute neu geschrieben.
 - Commands, die `collector`/`charge`/`cards` sperren, sind `async` (Thread-Pool), sonst friert ein hängender EC-Zugriff die Fenster ein.

@@ -19,12 +19,13 @@ Messdaten deines Laptops bis zu neuen Funktionen. *English contributions are wel
   Anleitung in [docs/development.md](docs/development.md#slots-kalibrieren)
 - **PM-Tabellen** weiterer Ryzen-CPUs (`fw-ams smu dump`), damit Werte pro Kern angezeigt werden
 - **Linux-Portierung** der erweiterten Funktionen – Plan in [docs/linux-advanced.md](docs/linux-advanced.md)
-- **Übersetzung** der Oberfläche (bisher nur Deutsch)
+- **Übersetzung** der Oberfläche in weitere Sprachen (bisher Deutsch und Englisch)
 
 ## Pull Requests
 
 1. Fork anlegen, einen Branch vom aktuellen `main` erstellen.
-2. Änderung umsetzen; Code und Kommentare auf Englisch, UI-Texte auf Deutsch.
+2. Änderung umsetzen; Code und Kommentare auf Englisch, UI-Texte immer als Paar Deutsch/Englisch
+   (`tr("…", "…")`, siehe [docs/development.md](docs/development.md#sprachen)).
 3. Vor dem PR lokal prüfen:
 
    ```sh
