@@ -50,11 +50,17 @@ pub struct Alert {
 /// Re-arm margins
 const SOC_HYSTERESIS: f32 = 5.0;
 const TEMP_HYSTERESIS: f32 = 5.0;
+/// Battery warnings need this many readings in a row below the level: a single misread (e.g.
+/// 0 % right after standby, which the battery filter cannot compare) must not alert (#6)
+const BATTERY_CONFIRM: u32 = 2;
 
 #[derive(Debug, Default)]
 pub struct AlertState {
     battery_low_fired: bool,
     battery_critical_fired: bool,
+    /// Readings in a row below the low / critical level
+    battery_low_seen: u32,
+    battery_critical_seen: u32,
     limit_fired: bool,
     weak_charger_fired: bool,
     throttle_fired: bool,
@@ -73,7 +79,7 @@ impl AlertState {
 
             // The critical level wins: crossing both at once only shows the critical alert
             let critical = cfg.battery_critical_percent as f32;
-            let critical_now = discharging && b.soc_percent <= critical;
+            let critical_now = confirm(&mut self.battery_critical_seen, discharging && b.soc_percent <= critical);
             if critical_now {
                 if !self.battery_critical_fired && cfg.battery_critical {
                     alert(
@@ -91,7 +97,7 @@ impl AlertState {
             }
 
             let low = cfg.battery_low_percent as f32;
-            if discharging && b.soc_percent <= low {
+            if confirm(&mut self.battery_low_seen, discharging && b.soc_percent <= low) {
                 if !self.battery_low_fired && cfg.battery_low && !(critical_now && cfg.battery_critical) {
                     alert(
                         tr!("Akku fast leer", "Battery low"),
@@ -205,6 +211,12 @@ impl AlertState {
     }
 }
 
+/// Counts readings in a row that meet `cond`; true once there are enough
+fn confirm(seen: &mut u32, cond: bool) -> bool {
+    *seen = if cond { seen.saturating_add(1) } else { 0 };
+    *seen >= BATTERY_CONFIRM
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,6 +231,7 @@ mod tests {
         let b = s.battery.as_mut().unwrap();
         b.state = ChargeState::Discharging;
         b.soc_percent = 19.0;
+        assert!(st.evaluate(&s, &cfg).is_empty(), "first reading below the level");
         assert_eq!(st.evaluate(&s, &cfg).len(), 1);
         assert!(st.evaluate(&s, &cfg).is_empty());
 
@@ -228,6 +241,7 @@ mod tests {
         s.battery.as_mut().unwrap().soc_percent = 30.0;
         st.evaluate(&s, &cfg);
         s.battery.as_mut().unwrap().soc_percent = 19.0;
+        st.evaluate(&s, &cfg);
         assert_eq!(st.evaluate(&s, &cfg).len(), 1);
     }
 
@@ -239,9 +253,11 @@ mod tests {
         let b = s.battery.as_mut().unwrap();
         b.state = ChargeState::Discharging;
         b.soc_percent = 18.0;
+        st.evaluate(&s, &cfg);
         assert_eq!(st.evaluate(&s, &cfg)[0].title, "Akku fast leer");
 
         s.battery.as_mut().unwrap().soc_percent = 9.0;
+        assert!(st.evaluate(&s, &cfg).is_empty());
         let alerts = st.evaluate(&s, &cfg);
         assert_eq!(alerts.len(), 1);
         assert_eq!(alerts[0].title, "Akku kritisch");
@@ -256,9 +272,24 @@ mod tests {
         let b = s.battery.as_mut().unwrap();
         b.state = ChargeState::Discharging;
         b.soc_percent = 5.0;
+        st.evaluate(&s, &cfg);
         let alerts = st.evaluate(&s, &cfg);
         assert_eq!(alerts.len(), 1);
         assert_eq!(alerts[0].title, "Akku kritisch");
+    }
+
+    #[test]
+    fn single_misread_does_not_alert() {
+        // #6: one reading of 0 % while the battery is at 60 % (e.g. right after standby)
+        let cfg = AlertSettings::default();
+        let mut st = AlertState::default();
+        let mut s = mock::snapshot();
+        let b = s.battery.as_mut().unwrap();
+        b.state = ChargeState::Discharging;
+        for soc in [60.0, 0.0, 60.0, 0.0, 59.0] {
+            s.battery.as_mut().unwrap().soc_percent = soc;
+            assert!(st.evaluate(&s, &cfg).is_empty(), "{soc} %");
+        }
     }
 
     #[test]
@@ -300,6 +331,7 @@ mod tests {
         let b = s.battery.as_mut().unwrap();
         b.state = ChargeState::Discharging;
         b.soc_percent = 5.0;
+        st.evaluate(&s, &cfg);
         let alerts = fw_ams_i18n::with_lang(fw_ams_i18n::Lang::En, || st.evaluate(&s, &cfg));
         assert_eq!(alerts[0].title, "Battery critical");
         assert_eq!(alerts[0].body, "Only 5 % left – plug in the charger now!");

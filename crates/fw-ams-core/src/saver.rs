@@ -7,6 +7,9 @@ use crate::model::{ChargeState, Snapshot};
 
 /// Deactivate only once the charge is this far above the threshold again
 const SOC_HYSTERESIS: f32 = 5.0;
+/// Activate only after this many low readings in a row, so a single misread does not switch
+/// the power mode (#6)
+const ACTIVATE_CONFIRM: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaverChange {
@@ -17,6 +20,8 @@ pub enum SaverChange {
 #[derive(Debug, Default)]
 pub struct SaverState {
     active: bool,
+    /// Readings in a row that ask for the saver while it is off
+    low_seen: u32,
 }
 
 impl SaverState {
@@ -44,9 +49,11 @@ impl SaverState {
             }
             _ => false,
         };
-        if want == self.active {
+        self.low_seen = if want && !self.active { self.low_seen + 1 } else { 0 };
+        if want == self.active || (want && self.low_seen < ACTIVATE_CONFIRM) {
             return None;
         }
+        self.low_seen = 0;
         self.active = want;
         Some(if want {
             SaverChange::Activate
@@ -74,6 +81,7 @@ mod tests {
     fn activates_below_threshold_with_hysteresis() {
         let mut st = SaverState::default();
         assert_eq!(st.evaluate(&on_battery(30.0), Some(20)), None);
+        assert_eq!(st.evaluate(&on_battery(20.0), Some(20)), None, "first low reading");
         assert_eq!(st.evaluate(&on_battery(20.0), Some(20)), Some(SaverChange::Activate));
         assert_eq!(st.evaluate(&on_battery(19.0), Some(20)), None);
         // Within the hysteresis band it stays on
@@ -82,12 +90,23 @@ mod tests {
     }
 
     #[test]
+    fn single_misread_does_not_activate() {
+        let mut st = SaverState::default();
+        for soc in [60.0, 0.0, 60.0, 0.0, 60.0] {
+            assert_eq!(st.evaluate(&on_battery(soc), Some(20)), None, "{soc} %");
+        }
+        assert!(!st.active());
+    }
+
+    #[test]
     fn deactivates_on_ac_and_when_disabled() {
         let mut st = SaverState::default();
+        st.evaluate(&on_battery(10.0), Some(20));
         st.evaluate(&on_battery(10.0), Some(20));
         assert!(st.active());
         assert_eq!(st.evaluate(&mock::snapshot(), Some(20)), Some(SaverChange::Deactivate));
 
+        st.evaluate(&on_battery(10.0), Some(20));
         st.evaluate(&on_battery(10.0), Some(20));
         assert_eq!(st.evaluate(&on_battery(10.0), None), Some(SaverChange::Deactivate));
     }
