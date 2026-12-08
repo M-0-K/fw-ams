@@ -96,7 +96,7 @@ export default function App() {
               </div>
             )}
             {page === "overview" && <Overview s={snapshot} onOpenPorts={openPorts} />}
-            {page === "ports" && <Ports s={snapshot} initialSlot={slot} />}
+            {page === "ports" && <Ports s={snapshot} initialSlot={slot} advanced={advanced} />}
             {page === "thermal" && <ThermalPage s={snapshot} />}
             {page === "system" && <SystemPage s={snapshot} />}
             {page === "advanced" && advanced && <AdvancedPage s={snapshot} />}

@@ -3,6 +3,15 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **PD neu aushandeln** (experimentell, Ports & Karten, nur mit Zusatzfunktionen): setzt den
+  PD-Controller eines USB-C-Ports zurück, damit Netzteil oder Dock den Vertrag neu aushandeln –
+  wie Ab- und Anstecken. Ein Controller bedient zwei Ports, der Dialog nennt den mit
+  betroffenen Nachbarport. Gesperrt, wenn der Laptop über diesen Controller versorgt wird und
+  der Akku unter 20 % hat. Danach zeigt die Seite den neuen Vertrag (#8)
+
 ## [0.3.0] – 2026-12-03
 
 ### Neu

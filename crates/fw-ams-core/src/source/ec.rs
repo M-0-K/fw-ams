@@ -5,6 +5,7 @@
 //! mapping logic can be unit tested without hardware.
 
 use crate::model::{Model, Partner, PowerRole};
+use framework_lib::ccgx::device::{PdController, PdPort};
 use framework_lib::chromium_ec::command::EcCommands;
 use framework_lib::chromium_ec::commands::{ChargeLimitControlModes, EcRequestGetPdPortState};
 use framework_lib::chromium_ec::{CrosEc, CrosEcDriver, EcRequestRaw};
@@ -42,6 +43,21 @@ fn guarded_write<E: std::fmt::Debug>(what: &str, f: impl FnOnce() -> Result<(), 
 
 /// Some EC firmware reports the "charge to full once" flag (bit 7) together with the limit;
 /// without the flag the limit would look changed and get written again, which ends the override.
+/// PD controller serving a PD port (0 right back, 1 right front, 2 left front, 3 left back).
+/// Each controller has two ports: 0/1 on the right, 2/3 on the left.
+pub fn pd_controller(index: u8) -> Option<PdPort> {
+    match index {
+        0 | 1 => Some(PdPort::Right01),
+        2 | 3 => Some(PdPort::Left23),
+        _ => None,
+    }
+}
+
+/// The other port on the same PD controller, affected by a controller reset as well
+pub fn pd_neighbour(index: u8) -> Option<u8> {
+    pd_controller(index).map(|_| index ^ 1)
+}
+
 pub fn strip_override((min, max): (u8, u8)) -> (u8, u8) {
     let flag = ChargeLimitControlModes::Override as u8;
     (min & !flag, max & !flag)
@@ -195,6 +211,14 @@ impl EcSource {
         // ChromeOS EC treats u32::MAX as "no limit"
         let current = ma.unwrap_or(u32::MAX);
         guarded_write("set_charge_current_limit", || self.ec.set_charge_current_limit(current, None))
+    }
+
+    /// Reset the PD controller that serves port `index` (what `framework_tool --pd-reset`
+    /// does). Both ports of that controller lose their partner for a moment and negotiate
+    /// their USB-PD contract again, like a replug.
+    pub fn pd_reset_controller(&self, index: u8) -> Result<(), String> {
+        let controller = pd_controller(index).ok_or_else(|| format!("no PD controller for port {index}"))?;
+        guarded_write("pd_reset_controller", || PdController::new(controller, self.ec.clone()).reset_device())
     }
 
     pub fn pd_states(&self) -> Vec<Option<RawPdState>> {

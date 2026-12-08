@@ -45,7 +45,7 @@ Lizenz GPL-3.0-or-later. Nutzerdoku: README.md, Entwicklerdoku: docs/development
 Weitere Events: `settings` (nach `set_settings`, für Live-Theme), `navigate` (Slotnummer, vom Flyout),
 `charge` (Ladesteuerung), `tuner` (1 Hz: `TunerView` + `HistorySample`).
 Commands: `get_snapshot`, `get_settings`, `set_settings`, `get_language`, `show_main(slot?)`, `test_notification`,
-`forget_cards(slot?)`, `reset_system({factory, removeService})`, `get_charge_control`, `charge_full_once`,
+`forget_cards(slot?)`, `reset_system({factory, removeService})`, `get_charge_control`, `charge_full_once`, `pd_renegotiate(port)`,
 `get_tuner`, `get_setup`, `get_history`, `tuner_set_config`, `tuner_reset`, `tuner_install`, `tuner_uninstall`,
 `set_power_mode`, `open_pawnio_site`.
 Tuner: App → Named Pipe `\\.\pipe\fw-ams-tuner` → `fw-ams-service` → `Engine` → PawnIO. Mit `--mock` läuft die Engine simuliert in der App.
@@ -80,6 +80,7 @@ Tuner: App → Named Pipe `\\.\pipe\fw-ams-tuner` → `fw-ams-service` → `Engi
 - Sprache: neue Texte immer `tr("Deutsch", "English")` (TS) bzw. `tr`/`tr!` (Rust). Modul-Konstanten mit Text als Funktion oder `localized(...)`, sonst bleiben sie in der Startsprache. Slot-/Port-Labels setzt `Collector::snapshot` je Poll neu (`Location::relabel`). Ereignisse im Tuner-Log behalten die Sprache, in der sie entstanden.
 - `tauri dev` startet nicht, wenn die installierte fw-ams läuft (Single-Instance je Identifier): zum Testen `--config` mit anderem `identifier` übergeben, Mock per `FW_AMS_MOCK=1`.
 - PD-Port-Index ist nicht die Slotnummer: Zuordnung steht in `cards/slots.rs`.
+- PD neu aushandeln (#8, `pdreset.rs`, `EcSource::pd_reset_controller`): Reset des ganzen PD-Controllers (Ports 0/1 rechts, 2/3 links). `PdPortsEnable` (`--pd-disable`, auch ein einzelnes Bit) zeigte am FW13 AI 300 (CCG8) keine Wirkung: Port lieferte weiter 5 V. Auch nach dem Reset meldete der EC an USB-A-Karten keine sichtbare Unterbrechung – Wirkung mit Dock/Netzteil noch nicht nachgewiesen, daher „experimentell“.
 - Dienst nimmt nur typisierte, geklemmte Werte an (`Engine::sanitize`), nie rohe SMU-Befehle. Pipe-DACL: SYSTEM, Admins, installierender Nutzer.
 - Gerät des Entwicklers ist Krackan Point (Ryzen AI 7 350, PM-Tabelle 0x650005): Kern-Offsets unbekannt, daher Kernwerte aus PDH.
 - Curve Optimizer ist nicht rücklesbar (Status „gesendet, nicht rücklesbar“); nach Absturz im Testlauf nie automatisch anwenden.

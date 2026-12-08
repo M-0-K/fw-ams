@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { Snapshot } from "../bindings/Snapshot";
 import type { Slot } from "../bindings/Slot";
 import type { PdPort } from "../bindings/PdPort";
-import { forgetCards } from "../api";
+import { forgetCards, pdRenegotiate } from "../api";
 import LaptopDiagram from "../components/LaptopDiagram";
-import { Button, Notice } from "../components/ui";
+import { Button, ConfirmButton, Notice } from "../components/ui";
 import { cardStyle, num } from "../format";
 import { describe, flow, isSilent, lastSeen } from "../slots";
 import { localized, tr } from "../i18n";
@@ -91,7 +91,91 @@ function PortRaw({ port: p }: { port: PdPort }) {
   );
 }
 
-function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
+/** Below this charge the backend refuses a reset of the controller that powers the laptop */
+const MIN_SOC_WHILE_CHARGING = 20;
+
+function contract(p: PdPort) {
+  if (p.partner === "nothing") return tr("nichts angeschlossen", "nothing connected");
+  const epr = p.eprActive ? " · EPR" : "";
+  return `${num(p.voltageV, 1, "V")} × ${num(p.currentA, 2, "A")} = ${num(p.powerW, 1, "W")}${epr}`;
+}
+
+/** "Renegotiate USB-PD" (#8): resets the PD controller of this port and its neighbour */
+function Renegotiate({ s, port }: { s: Snapshot; port: PdPort }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ports?: PdPort[]; error?: string } | null>(null);
+  // Same pairs as the backend: 0/1 right, 2/3 left
+  const neighbourIndex = port.index <= 3 ? port.index ^ 1 : null;
+  const neighbour = s.ports.find((p) => p.index === neighbourIndex);
+  const labelOf = (index: number) =>
+    s.slots.find((x) => x.pdPort === index)?.location.label ?? `${tr("PD-Port", "PD port")} ${index}`;
+  const charging = [port.index, neighbourIndex].includes(s.charger.port);
+  const soc = s.battery?.socPercent ?? null;
+  const blocked = charging && (soc === null || soc < MIN_SOC_WHILE_CHARGING);
+
+  const run = () => {
+    setBusy(true);
+    setResult(null);
+    pdRenegotiate(port.index)
+      .then((ports) => setResult({ ports }))
+      .catch((e) => setResult({ error: String(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  if (neighbourIndex === null) return null;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ConfirmButton
+          disabled={busy || blocked}
+          confirmLabel={tr("Neu aushandeln", "Renegotiate")}
+          question={tr(
+            `Setzt den PD-Controller von „${labelOf(port.index)}“ und „${labelOf(neighbourIndex)}“ zurück. Laden, Display und USB-Geräte an beiden Ports fallen für ein paar Sekunden aus.`,
+            `Resets the PD controller of "${labelOf(port.index)}" and "${labelOf(neighbourIndex)}". Charging, displays and USB devices on both ports drop out for a few seconds.`,
+          )}
+          onConfirm={run}
+        >
+          {busy ? tr("Handelt neu aus …", "Renegotiating …") : tr("PD neu aushandeln", "Renegotiate PD")}
+        </ConfirmButton>
+        <span className="text-xs text-slate-500">
+          {tr(
+            "Experimentell – wie Ab- und wieder Anstecken. Hilft, wenn ein Netzteil oder Dock mit zu wenig Leistung hängen bleibt.",
+            "Experimental – like unplugging and plugging in again. Helps when a charger or dock gets stuck with too little power.",
+          )}
+        </span>
+      </div>
+      {neighbour && neighbour.partner !== "nothing" && (
+        <div className="text-xs text-amber-600 dark:text-amber-400">
+          {tr(
+            `Am Nachbarport „${labelOf(neighbourIndex)}“ hängt ebenfalls etwas – es wird mit getrennt.`,
+            `Something is connected to the neighbouring port "${labelOf(neighbourIndex)}" as well – it gets disconnected too.`,
+          )}
+        </div>
+      )}
+      {blocked && (
+        <Notice tone="warn">
+          {tr(
+            `Gesperrt: Der Laptop wird über diesen PD-Controller versorgt und der Akku hat unter ${MIN_SOC_WHILE_CHARGING} %.`,
+            `Blocked: the laptop is powered through this PD controller and the battery is below ${MIN_SOC_WHILE_CHARGING} %.`,
+          )}
+        </Notice>
+      )}
+      {result?.error && <Notice tone="error">{result.error}</Notice>}
+      {result?.ports && (
+        <Notice tone="info">
+          <div className="font-medium">{tr("Neu ausgehandelt:", "Renegotiated:")}</div>
+          {result.ports.map((p) => (
+            <div key={p.index} className="tabular-nums">
+              {labelOf(p.index)}: {contract(p)}
+            </div>
+          ))}
+        </Notice>
+      )}
+    </div>
+  );
+}
+
+function SlotDetail({ s, slot, port, advanced }: { s: Snapshot; slot: Slot; port?: PdPort; advanced: boolean }) {
   const c = slot.capabilities;
   const f = flow(port);
   const hasPartner = port && port.partner !== "nothing";
@@ -195,7 +279,10 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
 
       {port &&
         (hasPartner ? (
-          <PortTable port={port} />
+          <>
+            <PortTable port={port} />
+            {advanced && <Renegotiate s={s} port={port} />}
+          </>
         ) : (
           <div className="text-sm text-slate-500">
             {tr(
@@ -230,7 +317,7 @@ function SlotDetail({ slot, port }: { slot: Slot; port?: PdPort }) {
   );
 }
 
-export default function Ports({ s, initialSlot }: { s: Snapshot; initialSlot?: number }) {
+export default function Ports({ s, initialSlot, advanced }: { s: Snapshot; initialSlot?: number; advanced: boolean }) {
   const [selected, setSelected] = useState<number>(() => {
     if (initialSlot !== undefined) return initialSlot;
     const interesting = s.slots.find((x) => x.card.kind !== "emptyOrPassive");
@@ -275,7 +362,7 @@ export default function Ports({ s, initialSlot }: { s: Snapshot; initialSlot?: n
           )}
         </p>
       </section>
-      <section className="card">{slot ? <SlotDetail slot={slot} port={port} /> : tr("Keine Slots", "No slots")}</section>
+      <section className="card">{slot ? <SlotDetail s={s} slot={slot} port={port} advanced={advanced} /> : tr("Keine Slots", "No slots")}</section>
     </div>
   );
 }
