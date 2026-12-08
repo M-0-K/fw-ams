@@ -69,6 +69,7 @@ export const tunerUninstall = () => invoke<void>("tuner_uninstall");
 export const setPowerMode = (mode: PowerMode) => invoke<void>("set_power_mode", { mode });
 export const openPawnioSite = () => invoke<void>("open_pawnio_site");
 export const chargeFullOnce = () => invoke<ChargeControl>("charge_full_once");
+export const chargeFullOnceCancel = () => invoke<ChargeControl>("charge_full_once_cancel");
 
 /** Tuner state and live history, pushed once per second by the backend */
 export function useTuner(): { view: TunerView | null; history: HistorySample[] } {

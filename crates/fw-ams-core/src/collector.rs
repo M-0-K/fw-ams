@@ -82,6 +82,8 @@ pub struct Collector {
     layout: Vec<slots::SlotDef>,
     os: Option<String>,
     battery_filter: BatteryFilter,
+    /// See [`Collector::hold_charge_limit`]
+    charge_hold: Option<(u8, u8)>,
 }
 
 impl Default for Collector {
@@ -102,9 +104,17 @@ impl Collector {
             layout,
             os: os_info::os_version(),
             battery_filter: BatteryFilter::default(),
+            charge_hold: None,
         };
         c.retry_ec();
         c
+    }
+
+    /// While "charge to 100 % once" runs, report this limit instead of reading it: the EC
+    /// reloads the limit from its battery-backed RAM on every read and thereby drops the
+    /// override, so charging stopped within one poll (#5).
+    pub fn hold_charge_limit(&mut self, hold: Option<(u8, u8)>) {
+        self.charge_hold = hold;
     }
 
     pub fn ec_available(&self) -> bool {
@@ -160,7 +170,8 @@ impl Collector {
         };
 
         let power = ec.power();
-        let limit = ec.charge_limit();
+        // Reading the limit clears the EC's "charge to full once" override (#5)
+        let limit = self.charge_hold.or_else(|| ec.charge_limit());
         if power.is_none() && limit.is_none() {
             self.ec_failures += 1;
             if self.ec_failures >= EC_LOST_AFTER {
@@ -177,7 +188,7 @@ impl Collector {
         let ports = build_ports(model, &ec.pd_states(), &ec.pd_power());
         let battery = power
             .as_ref()
-            .and_then(|p| build_battery(p, limit))
+            .and_then(|p| build_battery(p, limit, self.charge_hold.is_some()))
             .map(with_os_temperature);
         let charger = build_charger(power.as_ref().is_some_and(|p| p.ac_present), &ports);
         let thermal = ec.thermal().map(build_thermal);
@@ -270,8 +281,9 @@ fn with_os_temperature(mut b: Battery) -> Battery {
     b
 }
 
-/// `charge_limit` is (min %, max %) as reported by the EC
-pub fn build_battery(power: &RawPower, charge_limit: Option<(u8, u8)>) -> Option<Battery> {
+/// `charge_limit` is (min %, max %) as reported by the EC. With `full_once` the EC charges past
+/// the limit, so the time to full counts to 100 %.
+pub fn build_battery(power: &RawPower, charge_limit: Option<(u8, u8)>, full_once: bool) -> Option<Battery> {
     let (limit_min, charge_limit) = (charge_limit.map(|l| l.0), charge_limit.map(|l| l.1));
     let b = power.battery.as_ref()?;
     let state = if b.charging {
@@ -300,7 +312,8 @@ pub fn build_battery(power: &RawPower, charge_limit: Option<(u8, u8)>) -> Option
             Some((b.remaining_mah as f32 / b.rate_ma as f32 * 60.0) as u32)
         }
         ChargeState::Charging if b.rate_ma > 0 => {
-            let target = b.full_mah * charge_limit.unwrap_or(100).min(100) as u32 / 100;
+            let limit = if full_once { 100 } else { charge_limit.unwrap_or(100).min(100) };
+            let target = b.full_mah * limit as u32 / 100;
             target
                 .checked_sub(b.remaining_mah)
                 .map(|missing| (missing as f32 / b.rate_ma as f32 * 60.0) as u32)
@@ -323,6 +336,7 @@ pub fn build_battery(power: &RawPower, charge_limit: Option<(u8, u8)>) -> Option
         cycle_count: Some(b.cycle_count),
         charge_limit_percent: charge_limit,
         charge_limit_min_percent: limit_min,
+        full_once,
         minutes_remaining,
         temperature_c: None,
         manufacturer: Some(b.manufacturer.clone()).filter(|s| !s.is_empty()),
@@ -512,6 +526,20 @@ mod tests {
         let mut b = mock::snapshot().battery.unwrap();
         b.soc_percent = soc;
         Some(b)
+    }
+
+    #[test]
+    fn time_to_full_counts_to_100_percent_while_charging_full_once() {
+        let mut power = crate::mock::raw_power();
+        let b = power.battery.as_mut().unwrap();
+        (b.charging, b.discharging, b.rate_ma) = (true, false, 1000);
+        (b.full_mah, b.remaining_mah) = (3000, 2400);
+        let limited = build_battery(&power, Some((0, 80)), false).unwrap();
+        let full_once = build_battery(&power, Some((0, 80)), true).unwrap();
+        assert_eq!(limited.minutes_remaining, Some(0), "already at the limit");
+        assert_eq!(full_once.minutes_remaining, Some(36));
+        assert!(full_once.full_once);
+        assert_eq!(full_once.charge_limit_percent, Some(80), "the limit itself stays");
     }
 
     #[test]

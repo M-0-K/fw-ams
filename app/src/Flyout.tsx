@@ -82,8 +82,11 @@ function Content({ s }: { s: Snapshot }) {
         <div className="flex-1 text-sm">
           <div className="font-medium">
             {b ? chargeStateLabel[b.state] : tr("kein Akku", "no battery")}
-            {b?.chargeLimitPercent != null && b.chargeLimitPercent < 100 && (
-              <span className="text-slate-500"> · Limit {b.chargeLimitPercent} %</span>
+            {b?.fullOnce ? (
+              <span className="text-slate-500"> · {tr("einmalig bis 100 %", "to 100 % once")}</span>
+            ) : (
+              b?.chargeLimitPercent != null &&
+              b.chargeLimitPercent < 100 && <span className="text-slate-500"> · Limit {b.chargeLimitPercent} %</span>
             )}
           </div>
           <div className="text-slate-500 tabular-nums">

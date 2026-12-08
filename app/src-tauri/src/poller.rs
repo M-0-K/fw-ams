@@ -57,7 +57,10 @@ pub fn spawn_poller(app: AppHandle, state: SharedState) {
                     }
                 }
                 let mut snapshot = match collector.as_mut() {
-                    Some(c) => c.snapshot(),
+                    Some(c) => {
+                        c.hold_charge_limit(state.charge.lock().unwrap().limit_hold());
+                        c.snapshot()
+                    }
                     None => mock::snapshot(),
                 };
                 {
