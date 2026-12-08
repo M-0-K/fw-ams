@@ -1,5 +1,6 @@
 //! fw-ams CLI – debugging and hardware calibration tool.
 
+mod dock;
 mod smu;
 mod spike;
 
@@ -13,6 +14,7 @@ Verwendung:
   fw-ams status [--mock]   Übersicht: Akku, Ladegerät, Thermik
   fw-ams cards  [--mock]   Expansion Cards je Slot
   fw-ams usb               USB-Geräte mit Root-Port (zur Kalibrierung)
+  fw-ams dock [--json]     Gerätebaum je USB-Port mit Treibern (Dockingstation)
   fw-ams dump   [--mock]   kompletter Snapshot als JSON
   fw-ams spike             EC-Rohdaten als JSON
   fw-ams smu info [--mock] CPU, SMU-Version, PM-Tabelle (Tuning-Diagnose)
@@ -32,6 +34,7 @@ fn main() {
         Some("status") => print_status(&snapshot()),
         Some("cards") => print_cards(&snapshot()),
         Some("usb") => print_usb(),
+        Some("dock") => dock::run(&args[1..]),
         Some("dump") => println!("{}", serde_json::to_string_pretty(&snapshot()).unwrap()),
         Some("spike") => spike::run(),
         Some("smu") => smu::run(&args[1..]),
