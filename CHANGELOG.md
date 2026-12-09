@@ -3,7 +3,7 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.4.0] – 2026-12-09
 
 ### Neu
 - **Dockingstation-Seite** (Windows): zeigt angesteckte Docks und USB-Hubs mit Slot, Laden
@@ -100,6 +100,7 @@ Erste öffentliche Version.
 - Vollständiges Zurücksetzen: Erweiterte Funktionen aus, Werkseinstellungen und Deinstallation
   stellen alle Originalwerte wieder her
 
+[0.4.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.4.0
 [0.3.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.3.0
 [0.2.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.2.0
 [0.1.0]: https://github.com/M-0-K/fw-ams/releases/tag/v0.1.0
