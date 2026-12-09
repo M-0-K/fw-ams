@@ -18,6 +18,10 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
   wie Ab- und Anstecken. Ein Controller bedient zwei Ports, der Dialog nennt den mit
   betroffenen Nachbarport. Gesperrt, wenn der Laptop über diesen Controller versorgt wird und
   der Akku unter 20 % hat. Danach zeigt die Seite den neuen Vertrag (#8)
+- **Leistung aufgeschlüsselt** in der Akku-Karte der Übersicht: APU, Ladeleistung in den Akku
+  und Gesamt; im Akkubetrieb zusätzlich der Rest (Display, RAM, SSD, WLAN). Nur Messwerte: Die
+  tatsächliche Eingangsleistung vom Netzteil misst der EC nicht (nur der Vertrag ist bekannt),
+  das Display hat keinen eigenen Sensor. APU-Wert mit Zusatzfunktionen und Hilfsdienst
 
 ### Behoben
 - „Einmalig auf 100 % laden“ hörte weiterhin am Ladelimit auf: Der EC löscht die Freigabe nicht
@@ -28,6 +32,8 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 - Falsche Meldung „Akku kritisch – nur noch 0 %“ konnte weiterhin auftreten, wenn die
   Fehlmessung direkt nach dem Standby kam (dann gibt es keinen Vergleichswert). Akku-Warnungen
   und der automatische Sparmodus brauchen jetzt zwei Messungen in Folge unter der Schwelle (#6)
+- Windows-Energiemodus ließ sich scheinbar nicht umschalten, wenn Windows-Energiesparen an ist
+  (hält „Beste Energieeffizienz“, auch am Netzteil). fw-ams zeigt das jetzt an und erklärt es
 
 ## [0.3.0] – 2026-12-03
 

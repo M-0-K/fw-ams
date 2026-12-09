@@ -1,12 +1,17 @@
 import type { Snapshot } from "../bindings/Snapshot";
 import BatteryRing from "../components/BatteryRing";
 import LaptopDiagram from "../components/LaptopDiagram";
+import PowerFlow from "../components/PowerFlow";
 import Stat from "../components/Stat";
 import { chargeStateLabel, duration, na, num, signed, tempColor } from "../format";
 import { tr } from "../i18n";
+import { useTuner } from "../api";
 
 export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts: (slot?: number) => void }) {
   const b = s.battery;
+  // Empty unless advanced features run the tuner sampler (APU power)
+  const { history } = useTuner();
+  const last = history.length ? history[history.length - 1] : null;
   const chargerPort = s.ports.find((p) => p.index === s.charger.port);
   const hottest = s.thermal?.sensors
     .filter((x) => x.celsius !== null)
@@ -63,6 +68,7 @@ export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts:
         ) : (
           <div className="text-slate-400">{tr("Kein Akku gefunden", "No battery found")}</div>
         )}
+        {b && <PowerFlow s={s} sample={last} />}
       </section>
 
       <section className="card">
