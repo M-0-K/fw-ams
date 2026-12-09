@@ -11,6 +11,9 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
   Solange voll geladen wird, liest fw-ams das Limit jetzt nicht mehr, sendet die Freigabe
   zusätzlich alle 30 s erneut, und der Vorgang lässt sich abbrechen. Übersicht und
   Schnellansicht zeigen „einmalig bis 100 %“ und die Zeit bis voll (#5)
+- Falsche Meldung „Akku kritisch – nur noch 0 %“ konnte weiterhin auftreten, wenn die
+  Fehlmessung direkt nach dem Standby kam (dann gibt es keinen Vergleichswert). Akku-Warnungen
+  und der automatische Sparmodus brauchen jetzt zwei Messungen in Folge unter der Schwelle (#6)
 
 ## [0.3.0] – 2026-12-03
 
