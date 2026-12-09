@@ -26,6 +26,8 @@ pub struct AppState {
     pub tuner: Tuner,
     /// Wakes the poller early, e.g. after a settings change
     pub wake: Wake,
+    /// Started with `--mock`
+    pub mock: bool,
 }
 
 pub type SharedState = Arc<AppState>;

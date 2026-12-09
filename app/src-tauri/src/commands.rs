@@ -6,7 +6,9 @@ use crate::settings::Settings;
 use crate::state::SharedState;
 use crate::tuner::{HistorySample, SetupInfo, TunerView};
 use crate::{flyout, show_main_window};
+use fw_ams_core::dock::{self, DockReport};
 use fw_ams_core::Snapshot;
+use fw_ams_i18n::tr;
 use fw_ams_tuner::winpower::{self, PowerMode};
 use fw_ams_tuner::{TunerConfig, TunerState};
 use tauri::{AppHandle, Emitter, State};
@@ -74,6 +76,21 @@ pub fn reset_system(app: AppHandle, state: State<'_, SharedState>, request: Rese
 #[tauri::command(async)]
 pub fn get_charge_control(state: State<'_, SharedState>) -> ChargeControl {
     state.charge.lock().unwrap().view()
+}
+
+/// Docks with monitors, network and drivers. Reads the OS each time (a few hundred ms), so
+/// the page polls it only while open.
+#[tauri::command(async)]
+pub fn get_dock(state: State<'_, SharedState>) -> Result<DockReport, String> {
+    let snapshot = state.latest.read().unwrap().clone().ok_or_else(|| tr("Noch keine Daten.", "No data yet.").to_owned())?;
+    Ok(if state.mock { dock::mock(&snapshot) } else { dock::read(&snapshot) })
+}
+
+/// Dock report as plain text for issues, with MAC, IP addresses and serial numbers masked
+#[tauri::command(async)]
+pub fn get_dock_text(state: State<'_, SharedState>) -> Result<String, String> {
+    let report = get_dock(state)?;
+    Ok(dock::report::to_text(&dock::report::masked(&report)))
 }
 
 #[tauri::command(async)]

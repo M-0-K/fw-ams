@@ -3,6 +3,17 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **Dockingstation-Seite** (Windows): zeigt angesteckte Docks und USB-Hubs mit Slot, Laden
+  (Richtung, Leistung, EPR), Monitoren (Auflösung, Bildrate, Anschluss), Netzwerk
+  (Link-Geschwindigkeit, IPv4, MAC), allen USB-Geräten mit Geschwindigkeit und dem Treiber
+  jedes Geräts. Erkennt Thunderbolt-/USB4-Docks, USB-C-Docks und DisplayLink. Hinweise bei
+  Treiberproblemen, langsamem Netzwerk, USB-3-Geräten im USB-2-Modus und Docks, die den
+  Laptop nicht laden. „Bericht kopieren“ liefert einen Textbericht ohne MAC, IP und
+  Seriennummern. Die Seite liest nur, solange sie offen ist. CLI: `fw-ams dock`
+
 ## [0.3.0] – 2026-12-03
 
 ### Neu

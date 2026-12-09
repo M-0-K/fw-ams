@@ -7,6 +7,7 @@
 pub mod devtree;
 pub mod model;
 pub mod report;
+pub mod sample;
 #[cfg(windows)]
 mod win_display;
 #[cfg(windows)]
@@ -36,6 +37,13 @@ pub fn read_input() -> DockInput {
     {
         DockInput::default()
     }
+}
+
+/// Dock page for `--mock`: the TB16 sample on the mock laptop
+pub fn mock(snapshot: &Snapshot) -> DockReport {
+    let mut report = report::build(&sample::input(), snapshot, &slots::layout(snapshot.system.model));
+    report.supported = true;
+    report
 }
 
 /// Reads the OS and builds the dock report for the current snapshot
