@@ -108,3 +108,19 @@ zugeordnet. Die Tabelle steht in `crates/fw-ams-core/src/cards/slots.rs`.
 3. Der Workflow [`release.yml`](../.github/workflows/release.yml) baut Windows- und
    Linux-Pakete, erzeugt `SHA256SUMS.txt` und veröffentlicht das Release mit dem Abschnitt aus
    dem Changelog.
+
+## Offene Punkte
+
+Noch zu erledigen, Stand 0.4.0:
+
+- **PD neu aushandeln (#8) nachweisen:** Der EC nimmt den Reset des PD-Controllers an
+  (Log: „PD controller of ports … reset“), ein Dell TB16 wurde dabei aber nicht neu erkannt
+  (`DEVPKEY_Device_LastArrivalDate` unverändert, keine PnP-Ereignisse). Mit einem Netzteil oder
+  Dock testen, das mit schlechtem Vertrag hängen bleibt (5 V / 15 W, EPR nicht aktiv). Bis dahin
+  bleibt die Funktion „experimentell“.
+- **Dockingstation-Seite für Linux:** bisher nur Windows (CfgMgr32, Display- und
+  Netzwerk-APIs). Unter Linux zeigt die Seite „nur Windows“. Grundlage wären sysfs
+  (`/sys/bus/thunderbolt`, `/sys/bus/usb`), DRM-Connectors und `/sys/class/net`.
+- **Leistung aufgeschlüsselt:** Die tatsächliche Eingangsleistung vom Netzteil misst der EC
+  nicht (nur der PD-Vertrag), das Display hat keinen Sensor. Am Netzteil ist „Gesamt“ deshalb
+  nur ein Mindestwert. Prüfen, ob der EC oder ein Sensor die Eingangsleistung liefert.
