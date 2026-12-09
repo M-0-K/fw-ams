@@ -118,6 +118,8 @@ pub struct Battery {
     pub charge_limit_percent: Option<u8>,
     /// Lower end of the sustainer range; current Framework firmware ignores it
     pub charge_limit_min_percent: Option<u8>,
+    /// "Charge to 100 % once" is running: the EC charges past `charge_limit_percent` until full
+    pub full_once: bool,
     /// Time until empty (discharging) or until the charge limit (charging)
     pub minutes_remaining: Option<u32>,
     pub temperature_c: Option<f32>,

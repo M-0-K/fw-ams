@@ -84,6 +84,17 @@ pub fn charge_full_once(state: State<'_, SharedState>) -> Result<ChargeControl, 
     Ok(charge.view())
 }
 
+#[tauri::command(async)]
+pub fn charge_full_once_cancel(state: State<'_, SharedState>) -> ChargeControl {
+    let mut charge = state.charge.lock().unwrap();
+    charge.cancel_full_once();
+    let view = charge.view();
+    drop(charge);
+    // Write the limit now instead of on the next poll
+    state.wake.notify();
+    view
+}
+
 #[tauri::command]
 pub fn get_tuner(state: State<SharedState>) -> Option<TunerView> {
     state.tuner.latest()

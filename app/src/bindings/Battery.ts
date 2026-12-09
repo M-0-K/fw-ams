@@ -24,6 +24,10 @@ chargeLimitPercent: number | null,
  */
 chargeLimitMinPercent: number | null, 
 /**
+ * "Charge to 100 % once" is running: the EC charges past `charge_limit_percent` until full
+ */
+fullOnce: boolean, 
+/**
  * Time until empty (discharging) or until the charge limit (charging)
  */
 minutesRemaining: number | null, temperatureC: number | null, manufacturer: string | null, model: string | null, source: DataSource, };

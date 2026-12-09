@@ -3,6 +3,15 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Behoben
+- „Einmalig auf 100 % laden“ hörte weiterhin am Ladelimit auf: Der EC löscht die Freigabe nicht
+  nur beim Setzen, sondern auch bei jedem **Lesen** des Ladelimits – und fw-ams las es alle 2 s.
+  Solange voll geladen wird, liest fw-ams das Limit jetzt nicht mehr, sendet die Freigabe
+  zusätzlich alle 30 s erneut, und der Vorgang lässt sich abbrechen. Übersicht und
+  Schnellansicht zeigen „einmalig bis 100 %“ und die Zeit bis voll (#5)
+
 ## [0.3.0] – 2026-12-03
 
 ### Neu

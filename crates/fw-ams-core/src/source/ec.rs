@@ -175,9 +175,11 @@ impl EcSource {
         guarded_write("set_charge_limit", || self.ec.set_charge_limit(min, max))
     }
 
-    /// Charge to 100 % once, the limit applies again on the next cycle
-    pub fn charge_limit_override(&self) -> Result<(), String> {
-        let (min, max) = self.charge_limit().unwrap_or((0, 100));
+    /// Charge to 100 % once. The EC drops the override when the limit is set **or read**
+    /// (it reloads the limit from battery-backed RAM), so callers must not read the limit
+    /// while the override should hold. `(min, max)` is the current limit, sent along as
+    /// framework_tool does.
+    pub fn charge_limit_override(&self, (min, max): (u8, u8)) -> Result<(), String> {
         guarded_write("charge_limit_override", || {
             self.ec
                 .send_command(
