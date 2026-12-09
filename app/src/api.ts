@@ -5,6 +5,7 @@ import type { Snapshot } from "./bindings/Snapshot";
 import type { Settings } from "./bindings/Settings";
 import type { ChargeControl } from "./bindings/ChargeControl";
 import type { PdPort } from "./bindings/PdPort";
+import type { DockReport } from "./bindings/DockReport";
 import type { HistorySample } from "./bindings/HistorySample";
 import type { PowerMode } from "./bindings/PowerMode";
 import type { ResetReport } from "./bindings/ResetReport";
@@ -113,3 +114,6 @@ export function useChargeControl(): ChargeControl | null {
 
   return charge;
 }
+
+export const getDock = () => invoke<DockReport>("get_dock");
+export const getDockText = () => invoke<string>("get_dock_text");

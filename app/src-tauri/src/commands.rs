@@ -6,6 +6,7 @@ use crate::settings::Settings;
 use crate::state::SharedState;
 use crate::tuner::{HistorySample, SetupInfo, TunerView};
 use crate::{flyout, show_main_window};
+use fw_ams_core::dock::{self, DockReport};
 use fw_ams_core::model::PdPort;
 use fw_ams_core::{pdreset, Snapshot};
 use fw_ams_i18n::tr;
@@ -104,6 +105,21 @@ pub fn pd_renegotiate(state: State<'_, SharedState>, port: u8) -> Result<Vec<PdP
     std::thread::sleep(std::time::Duration::from_millis(500));
     let latest = state.latest.read().unwrap().clone().unwrap_or(snapshot);
     Ok(latest.ports.into_iter().filter(|p| affected.contains(&p.index)).collect())
+}
+
+/// Docks with monitors, network and drivers. Reads the OS each time (a few hundred ms), so
+/// the page polls it only while open.
+#[tauri::command(async)]
+pub fn get_dock(state: State<'_, SharedState>) -> Result<DockReport, String> {
+    let snapshot = state.latest.read().unwrap().clone().ok_or_else(|| tr("Noch keine Daten.", "No data yet.").to_owned())?;
+    Ok(if state.mock { dock::mock(&snapshot) } else { dock::read(&snapshot) })
+}
+
+/// Dock report as plain text for issues, with MAC, IP addresses and serial numbers masked
+#[tauri::command(async)]
+pub fn get_dock_text(state: State<'_, SharedState>) -> Result<String, String> {
+    let report = get_dock(state)?;
+    Ok(dock::report::to_text(&dock::report::masked(&report)))
 }
 
 #[tauri::command(async)]

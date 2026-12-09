@@ -31,7 +31,7 @@ pub fn list() -> Vec<UsbDevice> {
         .collect()
 }
 
-fn map_speed(s: Option<nusb::Speed>) -> UsbSpeed {
+pub fn map_speed(s: Option<nusb::Speed>) -> UsbSpeed {
     match s {
         Some(nusb::Speed::Low) => UsbSpeed::Low,
         Some(nusb::Speed::Full) => UsbSpeed::Full,
@@ -42,7 +42,7 @@ fn map_speed(s: Option<nusb::Speed>) -> UsbSpeed {
     }
 }
 
-fn format_bcd(v: u16) -> String {
+pub fn format_bcd(v: u16) -> String {
     format!("{:x}.{:02x}", v >> 8, v & 0xff)
 }
 

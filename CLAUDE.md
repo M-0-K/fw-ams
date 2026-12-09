@@ -13,6 +13,7 @@ Lizenz GPL-3.0-or-later. Nutzerdoku: README.md, Entwicklerdoku: docs/development
 | `.../cards/slots.rs` | Slot-Layout je Modell, Fähigkeiten, kalibrierte USB-Root-Ports |
 | `.../cards/{detect,catalog}.rs` | Kartenerkennung (USB-IDs, PD-Heuristik) |
 | `.../cards/memory.rs` | Kartengedächtnis: merkt sichere Erkennungen je Slot, füllt stille passive Karten auf (`Confidence::Remembered`) |
+| `.../dock/{devtree,report,model}.rs` | Dockingstation: Gerätebaum (CfgMgr32, `windows.rs`), Monitore (`win_display.rs`), Netzwerk (`win_net.rs`), Erkennung/Zuordnung/Hinweise (`report.rs`), Testdock `sample.rs` (auch `--mock`) |
 | `.../alerts.rs` | Benachrichtigungsregeln mit Hysterese + `AlertSettings` |
 | `.../mock.rs` | Aufgezeichnete Testdaten (`--mock`, Testfixture) |
 | `.../saver.rs` | Zustandsmaschine Auto-Sparmodus (niedriger Akku) |
@@ -45,7 +46,7 @@ Lizenz GPL-3.0-or-later. Nutzerdoku: README.md, Entwicklerdoku: docs/development
 Weitere Events: `settings` (nach `set_settings`, für Live-Theme), `navigate` (Slotnummer, vom Flyout),
 `charge` (Ladesteuerung), `tuner` (1 Hz: `TunerView` + `HistorySample`).
 Commands: `get_snapshot`, `get_settings`, `set_settings`, `get_language`, `show_main(slot?)`, `test_notification`,
-`forget_cards(slot?)`, `reset_system({factory, removeService})`, `get_charge_control`, `charge_full_once`, `pd_renegotiate(port)`,
+`forget_cards(slot?)`, `reset_system({factory, removeService})`, `get_charge_control`, `charge_full_once`, `pd_renegotiate(port)`, `get_dock`, `get_dock_text`,
 `charge_full_once_cancel`, `get_tuner`, `get_setup`, `get_history`, `tuner_set_config`, `tuner_reset`, `tuner_install`, `tuner_uninstall`,
 `set_power_mode`, `open_pawnio_site`.
 Tuner: App → Named Pipe `\\.\pipe\fw-ams-tuner` → `fw-ams-service` → `Engine` → PawnIO. Mit `--mock` läuft die Engine simuliert in der App.
@@ -81,6 +82,7 @@ Tuner: App → Named Pipe `\\.\pipe\fw-ams-tuner` → `fw-ams-service` → `Engi
 - `tauri dev` startet nicht, wenn die installierte fw-ams läuft (Single-Instance je Identifier): zum Testen `--config` mit anderem `identifier` übergeben, Mock per `FW_AMS_MOCK=1`.
 - PD-Port-Index ist nicht die Slotnummer: Zuordnung steht in `cards/slots.rs`.
 - PD neu aushandeln (#8, `pdreset.rs`, `EcSource::pd_reset_controller`): Reset des ganzen PD-Controllers (Ports 0/1 rechts, 2/3 links). `PdPortsEnable` (`--pd-disable`, auch ein einzelnes Bit) zeigte am FW13 AI 300 (CCG8) keine Wirkung: Port lieferte weiter 5 V. Auch nach dem Reset meldete der EC an USB-A-Karten keine sichtbare Unterbrechung – Wirkung mit Dock/Netzteil noch nicht nachgewiesen, daher „experimentell“.
+- Dock-Seite: nicht im Snapshot, `get_dock` liest bei jedem Aufruf (~0,2–0,5 s), die Seite fragt nur offen alle 3 s. Thunderbolt-Docks hängen nicht an einem Root-Port (PCIe-Tunnel, DP über die GPU): Slot nur geraten, wenn genau ein Dock und ein USB-C-Port mit Gegenstelle übrig sind (`slot_guessed`). Monitore an DP/HDMI nur per Ausschluss (`likely`). Unter AMD melden TB-Monitore `DisplayPort`, nicht `DisplayPortTunnel`. Testdaten nie mit echten Seriennummern/Container-IDs ins Repo.
 - Dienst nimmt nur typisierte, geklemmte Werte an (`Engine::sanitize`), nie rohe SMU-Befehle. Pipe-DACL: SYSTEM, Admins, installierender Nutzer.
 - Gerät des Entwicklers ist Krackan Point (Ryzen AI 7 350, PM-Tabelle 0x650005): Kern-Offsets unbekannt, daher Kernwerte aus PDH.
 - Curve Optimizer ist nicht rücklesbar (Status „gesendet, nicht rücklesbar“); nach Absturz im Testlauf nie automatisch anwenden.

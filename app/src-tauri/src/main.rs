@@ -98,6 +98,7 @@ fn main() {
                 tuner: Tuner::new(use_mock, service_exe(), pawnio_module(&handle)),
                 wake: Wake::default(),
                 paths,
+                mock: use_mock,
             });
             app.manage(state.clone());
 
@@ -138,6 +139,8 @@ fn main() {
             commands::charge_full_once,
             commands::charge_full_once_cancel,
             commands::pd_renegotiate,
+            commands::get_dock,
+            commands::get_dock_text,
             commands::get_tuner,
             commands::get_setup,
             commands::get_history,

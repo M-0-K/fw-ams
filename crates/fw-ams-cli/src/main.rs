@@ -2,6 +2,7 @@
 
 mod charge;
 mod pd;
+mod dock;
 mod smu;
 mod spike;
 
@@ -17,6 +18,7 @@ Verwendung:
   fw-ams usb               USB-Geräte mit Root-Port (zur Kalibrierung)
   fw-ams charge get|override|watch  Ladelimit prüfen (Debug)
   fw-ams pd reset <Port>   PD-Controller zurücksetzen, Vertrag neu aushandeln
+  fw-ams dock [--tree|--json|--report]  Docks mit Monitoren, Netzwerk, Treibern (--tree: Gerätebaum)
   fw-ams dump   [--mock]   kompletter Snapshot als JSON
   fw-ams spike             EC-Rohdaten als JSON
   fw-ams smu info [--mock] CPU, SMU-Version, PM-Tabelle (Tuning-Diagnose)
@@ -38,6 +40,7 @@ fn main() {
         Some("usb") => print_usb(),
         Some("charge") => charge::run(&args[1..]),
         Some("pd") => pd::run(&args[1..]),
+        Some("dock") => dock::run(&args[1..]),
         Some("dump") => println!("{}", serde_json::to_string_pretty(&snapshot()).unwrap()),
         Some("spike") => spike::run(),
         Some("smu") => smu::run(&args[1..]),
