@@ -630,6 +630,10 @@ pub fn masked(report: &DockReport) -> DockReport {
     r
 }
 
+fn opt<T: std::fmt::Display>(v: Option<T>) -> String {
+    v.map_or_else(|| "?".into(), |v| v.to_string())
+}
+
 /// Plain text report for issues and support requests (pass a [`masked`] report)
 pub fn to_text(r: &DockReport) -> String {
     use std::fmt::Write;
@@ -650,30 +654,30 @@ pub fn to_text(r: &DockReport) -> String {
         let _ = writeln!(t, "== {} [{:?}] ==", d.name, d.kind);
         let slot = d.slot_label.clone().unwrap_or_else(|| "?".into());
         let guessed = if d.slot_guessed { tr!(" (vermutet)", " (assumed)") } else { String::new() };
-        let _ = writeln!(t, "Slot: {slot}{guessed}, PD-Port: {:?}, Firmware: {}", d.pd_port, d.firmware.as_deref().unwrap_or("?"));
+        let _ = writeln!(t, "Slot: {slot}{guessed}, PD-Port: {}, Firmware: {}", opt(d.pd_port), d.firmware.as_deref().unwrap_or("?"));
         if let Some(p) = &d.power {
             let _ = writeln!(
                 t,
-                "{}: {:.1} V × {:.2} A = {:.1} W (max {:?} W, EPR {})",
+                "{}: {:.1} V × {:.2} A = {:.1} W (max {} W, EPR {})",
                 tr!("Strom", "Power"),
                 p.voltage_v,
                 p.current_a,
                 p.power_w,
-                p.max_power_w,
+                opt(p.max_power_w.map(|w| format!("{w:.1}"))),
                 p.epr_active
             );
         }
         for m in &d.monitors {
-            let _ = writeln!(t, "Monitor: {} {:?} {:?}x{:?} @ {:?} Hz", m.name, m.output, m.width, m.height, m.refresh_hz);
+            let _ = writeln!(t, "Monitor: {} {:?} {}x{} @ {} Hz", m.name, m.output, opt(m.width), opt(m.height), opt(m.refresh_hz.map(|h| format!("{h:.0}"))));
         }
         for n in &d.network {
             let _ = writeln!(
                 t,
-                "{}: {} up={} {:?} Mbit/s MAC {} – {}",
+                "{}: {} {} {} Mbit/s MAC {} – {}",
                 tr!("Netzwerk", "Network"),
                 n.name,
-                n.up,
-                n.speed_mbps,
+                if n.up { tr!("verbunden", "connected") } else { tr!("getrennt", "disconnected") },
+                opt(n.speed_mbps),
                 n.mac.as_deref().unwrap_or("?"),
                 driver(&n.driver)
             );
