@@ -96,6 +96,13 @@ mod imp {
     }
 
     pub fn set_power_mode(mode: PowerMode) -> Result<(), String> {
+        // Windows accepts the call but keeps the efficiency overlay while energy saver is on
+        if mode != PowerMode::Efficiency && energy_saver() {
+            return Err(tr!(
+                "Windows-Energiesparen ist eingeschaltet und erzwingt „Beste Energieeffizienz“. Unter Einstellungen > System > Energie ausschalten.",
+                "Windows energy saver is on and forces “Best power efficiency”. Turn it off under Settings > System > Power."
+            ));
+        }
         let g = GUID::from_u128(match mode {
             PowerMode::Efficiency => OVERLAY_EFFICIENCY,
             PowerMode::Balanced | PowerMode::Other => OVERLAY_BALANCED,
@@ -106,6 +113,14 @@ mod imp {
             0 => Ok(()),
             e => Err(tr!("Energiemodus nicht gesetzt (Fehler {e})", "Power mode not set (error {e})")),
         }
+    }
+
+    /// Windows energy saver (battery saver) is on
+    pub fn energy_saver() -> bool {
+        let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        // SAFETY: out pointer is valid
+        let ok = unsafe { GetSystemPowerStatus(&mut s) } != 0;
+        ok && s.SystemStatusFlag == 1
     }
 
     pub fn on_ac() -> Option<bool> {
@@ -204,6 +219,9 @@ mod imp {
     pub fn set_power_mode(_: PowerMode) -> Result<(), String> {
         Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
     }
+    pub fn energy_saver() -> bool {
+        false
+    }
     pub fn on_ac() -> Option<bool> {
         None
     }
@@ -215,7 +233,7 @@ mod imp {
     }
 }
 
-pub use imp::{on_ac, power_mode, set_power_mode};
+pub use imp::{energy_saver, on_ac, power_mode, set_power_mode};
 
 /// Power plan access, abstracted so the engine can be tested and mocked
 pub trait PowerPlan: Send {

@@ -8,4 +8,8 @@ export type TunerView = { state: TunerState, os: OsCpuTelemetry,
 /**
  * Windows power mode (Efficiency/Balanced/Performance)
  */
-powerMode: PowerMode | null, setup: SetupInfo, };
+powerMode: PowerMode | null, 
+/**
+ * Windows energy saver is on: it pins the power mode to Efficiency
+ */
+energySaver: boolean, setup: SetupInfo, };

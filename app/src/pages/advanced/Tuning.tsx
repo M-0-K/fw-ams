@@ -63,7 +63,7 @@ export default function Tuning({
 
   return (
     <>
-      {tab === "power" && <PowerModeCard current={view.powerMode} run={run} />}
+      {tab === "power" && <PowerModeCard current={view.powerMode} energySaver={view.energySaver} run={run} />}
       <Card
         title={
           tab === "power"
@@ -168,7 +168,7 @@ export default function Tuning({
   );
 }
 
-function PowerModeCard({ current, run }: { current: PowerMode | null; run: Run }) {
+function PowerModeCard({ current, energySaver, run }: { current: PowerMode | null; energySaver: boolean; run: Run }) {
   return (
     <Card title={tr("Windows-Energiemodus", "Windows power mode")}>
       <p className="mb-3 text-sm text-slate-500">
@@ -177,6 +177,16 @@ function PowerModeCard({ current, run }: { current: PowerMode | null; run: Run }
           "Works without the helper service. Framework maps each mode to its own firmware power limits; your own limits below override them.",
         )}
       </p>
+      {energySaver && (
+        <div className="mb-3">
+          <Notice tone="warn">
+            {tr(
+              "Windows-Energiesparen ist eingeschaltet und hält den Modus auf „Beste Energieeffizienz“. Zum Umschalten unter Einstellungen > System > Energie ausschalten.",
+              "Windows energy saver is on and keeps the mode at “Best power efficiency”. Turn it off under Settings > System > Power to switch.",
+            )}
+          </Notice>
+        </div>
+      )}
       <div
         className="grid grid-cols-1 gap-2 sm:grid-cols-3"
         role="radiogroup"
@@ -187,10 +197,11 @@ function PowerModeCard({ current, run }: { current: PowerMode | null; run: Run }
             key={m.id}
             role="radio"
             aria-checked={current === m.id}
+            disabled={energySaver && m.id !== "efficiency"}
             onClick={() => run(() => setPowerMode(m.id), `${tr("Energiemodus", "Power mode")}: ${m.label}`)}
             className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
               current === m.id ? "border-accent bg-accent/10" : "border-slate-300 hover:border-accent dark:border-slate-600"
-            }`}
+            } disabled:cursor-not-allowed disabled:opacity-40`}
           >
             <div className="font-medium">
               {current === m.id && "✓ "}
