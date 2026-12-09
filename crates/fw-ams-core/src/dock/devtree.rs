@@ -39,6 +39,8 @@ pub struct DevNode {
     /// Device manager problem code (e.g. 28 = no driver installed, 43 = device reported a fault)
     pub problem: Option<u32>,
     pub driver: Option<DriverInfo>,
+    /// Interface GUID of a network adapter, ties it to its IP helper entry
+    pub net_guid: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

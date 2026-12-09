@@ -14,7 +14,7 @@ Verwendung:
   fw-ams status [--mock]   Übersicht: Akku, Ladegerät, Thermik
   fw-ams cards  [--mock]   Expansion Cards je Slot
   fw-ams usb               USB-Geräte mit Root-Port (zur Kalibrierung)
-  fw-ams dock [--json]     Gerätebaum je USB-Port mit Treibern (Dockingstation)
+  fw-ams dock [--tree|--json|--report]  Docks mit Monitoren, Netzwerk, Treibern (--tree: Gerätebaum)
   fw-ams dump   [--mock]   kompletter Snapshot als JSON
   fw-ams spike             EC-Rohdaten als JSON
   fw-ams smu info [--mock] CPU, SMU-Version, PM-Tabelle (Tuning-Diagnose)

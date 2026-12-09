@@ -49,4 +49,8 @@ started: boolean,
 /**
  * Device manager problem code (e.g. 28 = no driver installed, 43 = device reported a fault)
  */
-problem: number | null, driver: DriverInfo | null, };
+problem: number | null, driver: DriverInfo | null, 
+/**
+ * Interface GUID of a network adapter, ties it to its IP helper entry
+ */
+netGuid: string | null, };

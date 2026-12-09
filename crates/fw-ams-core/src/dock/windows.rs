@@ -100,6 +100,22 @@ pub fn fill_details(devinst: u32, node: &mut DevNode) {
         description: s(&DEVPKEY_Device_DriverDesc),
     };
     node.driver = (!driver.is_empty()).then_some(driver);
+    if node.class.as_deref().is_some_and(|c| c.eq_ignore_ascii_case("Net")) {
+        node.net_guid = super::win_net::net_guid(devinst);
+    }
+}
+
+/// Negotiated speed of every USB device, keyed by device instance
+pub fn usb_links() -> Vec<super::model::UsbLink> {
+    use nusb::MaybeFuture;
+    let Ok(devices) = nusb::list_devices().wait() else { return vec![] };
+    devices
+        .map(|d| super::model::UsbLink {
+            instance_id: d.instance_id().to_string_lossy().into_owned(),
+            speed: crate::source::usb::map_speed(d.speed()),
+            usb_version: crate::source::usb::format_bcd(d.usb_version()),
+        })
+        .collect()
 }
 
 fn status(devinst: u32) -> (bool, Option<u32>) {

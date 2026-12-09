@@ -1,5 +1,6 @@
-//! `fw-ams dock`: device tree below each USB root port and USB4 router, with drivers.
-//! Raw material for dock detection; `--json` prints the whole tree for test fixtures.
+//! `fw-ams dock`: detected docks with monitors, network and drivers. `--tree` prints the raw
+//! device tree below each USB root port and USB4 router, `--json` the whole tree for test
+//! fixtures, `--report` the dock report as JSON.
 
 use fw_ams_core::cards::slots;
 use fw_ams_core::dock::{devtree, DevNode, DeviceTree};
@@ -7,6 +8,21 @@ use fw_ams_core::source::ec;
 use std::collections::BTreeSet;
 
 pub fn run(args: &[String]) {
+    if !args.iter().any(|a| a == "--tree" || a == "--json") {
+        let snapshot = if args.iter().any(|a| a == "--mock") {
+            fw_ams_core::mock::snapshot()
+        } else {
+            fw_ams_core::collector::Collector::new().snapshot()
+        };
+        let report = fw_ams_core::dock::read(&snapshot);
+        if args.iter().any(|a| a == "--report") {
+            println!("{}", serde_json::to_string_pretty(&report).unwrap());
+        } else {
+            print!("{}", fw_ams_core::dock::report::to_text(&report));
+            eprintln!("gelesen in {} ms", report.read_ms);
+        }
+        return;
+    }
     let started = std::time::Instant::now();
     let json = args.iter().any(|a| a == "--json");
     // The JSON dump is a test fixture: names and drivers of all nodes

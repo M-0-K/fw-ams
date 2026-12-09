@@ -16,7 +16,7 @@ nusb.workspace = true
 ts-rs = "12"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Registry", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Registry", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Devices_Display", "Win32_Graphics_Gdi", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 starship-battery = "0.12"
