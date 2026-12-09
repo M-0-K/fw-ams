@@ -58,6 +58,14 @@ mod imp {
         }
     }
 
+    /// The mode the user picked, before energy saver overrides it
+    unsafe fn power_get_actual_overlay(overlay: *mut GUID) -> u32 {
+        match powrprof().and_then(|l| l.get::<FnGetOverlay>(b"PowerGetActualOverlayScheme\0").ok()) {
+            Some(f) => f(overlay),
+            None => 1,
+        }
+    }
+
     unsafe fn power_set_active_overlay(overlay: *const GUID) -> u32 {
         match powrprof().and_then(|l| l.get::<FnSetOverlay>(b"PowerSetActiveOverlayScheme\0").ok()) {
             Some(f) => f(overlay),
@@ -102,10 +110,33 @@ mod imp {
             PowerMode::Performance => OVERLAY_PERFORMANCE,
         });
         // SAFETY: GUID pointer is valid for the call
-        match unsafe { power_set_active_overlay(&g) } {
-            0 => Ok(()),
-            e => Err(tr!("Energiemodus nicht gesetzt (Fehler {e})", "Power mode not set (error {e})")),
+        let e = unsafe { power_set_active_overlay(&g) };
+        if e != 0 {
+            return Err(tr!("Energiemodus nicht gesetzt (Fehler {e})", "Power mode not set (error {e})"));
         }
+        // Windows stores the choice but keeps the efficiency overlay while energy saver is on
+        if mode != PowerMode::Efficiency && energy_saver() {
+            return Err(tr!(
+                "Gespeichert, aber Windows-Energiesparen ist eingeschaltet und hält „Beste Energieeffizienz“. Unter Einstellungen > System > Energie ausschalten.",
+                "Saved, but Windows energy saver is on and keeps “Best power efficiency”. Turn it off under Settings > System > Power."
+            ));
+        }
+        Ok(())
+    }
+
+    /// Windows energy saver is on. On AC (Windows 11 energy saver) `SystemStatusFlag` stays 0,
+    /// so also check whether the effective mode is pinned to efficiency against the user's pick.
+    pub fn energy_saver() -> bool {
+        let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        // SAFETY: out pointer is valid
+        let ok = unsafe { GetSystemPowerStatus(&mut s) } != 0;
+        if ok && s.SystemStatusFlag == 1 {
+            return true;
+        }
+        let (mut effective, mut actual) = (GUID::from_u128(0), GUID::from_u128(0));
+        // SAFETY: out pointers are valid
+        let read = unsafe { power_get_effective_overlay(&mut effective) == 0 && power_get_actual_overlay(&mut actual) == 0 };
+        read && as_u128(&effective) == OVERLAY_EFFICIENCY && as_u128(&actual) != OVERLAY_EFFICIENCY
     }
 
     pub fn on_ac() -> Option<bool> {
@@ -204,6 +235,9 @@ mod imp {
     pub fn set_power_mode(_: PowerMode) -> Result<(), String> {
         Err(tr!("Nur unter Windows verfügbar", "Only available on Windows"))
     }
+    pub fn energy_saver() -> bool {
+        false
+    }
     pub fn on_ac() -> Option<bool> {
         None
     }
@@ -215,7 +249,7 @@ mod imp {
     }
 }
 
-pub use imp::{on_ac, power_mode, set_power_mode};
+pub use imp::{energy_saver, on_ac, power_mode, set_power_mode};
 
 /// Power plan access, abstracted so the engine can be tested and mocked
 pub trait PowerPlan: Send {

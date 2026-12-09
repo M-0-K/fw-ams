@@ -71,6 +71,7 @@ pub fn battery() -> Option<Battery> {
             _ => None,
         },
         cycle_count: read_num(&bat.join("cycle_count")).map(|v| v as u32),
+        full_once: false,
         charge_limit_percent: read_num(&bat.join("charge_control_end_threshold"))
             .map(|v| v as u8),
         charge_limit_min_percent: read_num(&bat.join("charge_control_start_threshold"))

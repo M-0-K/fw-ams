@@ -63,7 +63,7 @@ export default function Tuning({
 
   return (
     <>
-      {tab === "power" && <PowerModeCard current={view.powerMode} run={run} />}
+      {tab === "power" && <PowerModeCard current={view.powerMode} energySaver={view.energySaver} run={run} />}
       <Card
         title={
           tab === "power"
@@ -168,7 +168,7 @@ export default function Tuning({
   );
 }
 
-function PowerModeCard({ current, run }: { current: PowerMode | null; run: Run }) {
+function PowerModeCard({ current, energySaver, run }: { current: PowerMode | null; energySaver: boolean; run: Run }) {
   return (
     <Card title={tr("Windows-Energiemodus", "Windows power mode")}>
       <p className="mb-3 text-sm text-slate-500">
@@ -177,6 +177,16 @@ function PowerModeCard({ current, run }: { current: PowerMode | null; run: Run }
           "Works without the helper service. Framework maps each mode to its own firmware power limits; your own limits below override them.",
         )}
       </p>
+      {energySaver && (
+        <div className="mb-3">
+          <Notice tone="warn">
+            {tr(
+              "Windows-Energiesparen ist eingeschaltet und hält den Modus auf „Beste Energieeffizienz“. Zum Umschalten unter Einstellungen > System > Energie ausschalten.",
+              "Windows energy saver is on and keeps the mode at “Best power efficiency”. Turn it off under Settings > System > Power to switch.",
+            )}
+          </Notice>
+        </div>
+      )}
       <div
         className="grid grid-cols-1 gap-2 sm:grid-cols-3"
         role="radiogroup"

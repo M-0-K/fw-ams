@@ -42,6 +42,7 @@ pub fn battery() -> Option<Battery> {
         design_mah: to_mah(bat.energy_full_design().get::<watt_hour>()),
         health_percent: Some(bat.state_of_health().get::<percent>()),
         cycle_count: bat.cycle_count(),
+        full_once: false,
         charge_limit_percent: None,
         charge_limit_min_percent: None,
         minutes_remaining: minutes,

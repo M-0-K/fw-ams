@@ -6,6 +6,7 @@ import { time } from "./format";
 import { tr, useLang } from "./i18n";
 import Overview from "./pages/Overview";
 import Ports from "./pages/Ports";
+import DockPage from "./pages/Dock";
 import ThermalPage from "./pages/Thermal";
 import SystemPage from "./pages/System";
 import SettingsPage from "./pages/Settings";
@@ -15,6 +16,7 @@ const pages = () =>
   [
     { id: "overview", label: tr("Übersicht", "Overview"), icon: "◐" },
     { id: "ports", label: tr("Ports & Karten", "Ports & cards"), icon: "⇆" },
+    { id: "dock", label: tr("Dockingstation", "Docking station"), icon: "▭" },
     { id: "thermal", label: tr("Thermik", "Thermals"), icon: "≋" },
     { id: "system", label: "System", icon: "ⓘ" },
     { id: "advanced", label: tr("Erweitert", "Advanced"), icon: "⚡" },
@@ -96,7 +98,8 @@ export default function App() {
               </div>
             )}
             {page === "overview" && <Overview s={snapshot} onOpenPorts={openPorts} />}
-            {page === "ports" && <Ports s={snapshot} initialSlot={slot} />}
+            {page === "ports" && <Ports s={snapshot} initialSlot={slot} advanced={advanced} />}
+            {page === "dock" && <DockPage />}
             {page === "thermal" && <ThermalPage s={snapshot} />}
             {page === "system" && <SystemPage s={snapshot} />}
             {page === "advanced" && advanced && <AdvancedPage s={snapshot} />}

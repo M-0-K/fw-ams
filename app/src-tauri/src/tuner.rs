@@ -40,6 +40,8 @@ pub struct TunerView {
     pub os: OsCpuTelemetry,
     /// Windows power mode (Efficiency/Balanced/Performance)
     pub power_mode: Option<PowerMode>,
+    /// Windows energy saver is on: it pins the power mode to Efficiency
+    pub energy_saver: bool,
     pub setup: SetupInfo,
 }
 
@@ -216,6 +218,7 @@ impl Tuner {
             state,
             os,
             power_mode: winpower::power_mode(),
+            energy_saver: winpower::energy_saver(),
             setup: self.setup(),
         };
         let sample = sample(&view, snapshot);

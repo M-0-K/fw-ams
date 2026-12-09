@@ -6,7 +6,10 @@ use crate::settings::Settings;
 use crate::state::SharedState;
 use crate::tuner::{HistorySample, SetupInfo, TunerView};
 use crate::{flyout, show_main_window};
-use fw_ams_core::Snapshot;
+use fw_ams_core::dock::{self, DockReport};
+use fw_ams_core::model::PdPort;
+use fw_ams_core::{pdreset, Snapshot};
+use fw_ams_i18n::tr;
 use fw_ams_tuner::winpower::{self, PowerMode};
 use fw_ams_tuner::{TunerConfig, TunerState};
 use tauri::{AppHandle, Emitter, State};
@@ -76,12 +79,66 @@ pub fn get_charge_control(state: State<'_, SharedState>) -> ChargeControl {
     state.charge.lock().unwrap().view()
 }
 
+/// Reset the PD controller of `port` so its partners negotiate their USB-PD contract again
+/// (#8). Returns the affected ports a few seconds later, with the new contract.
+#[tauri::command(async)]
+pub fn pd_renegotiate(state: State<'_, SharedState>, port: u8) -> Result<Vec<PdPort>, String> {
+    if !state.settings.read().unwrap().advanced_features {
+        return Err(tr("Nur mit eingeschalteten Zusatzfunktionen.", "Only with the extra features switched on.").into());
+    }
+    let snapshot = state.latest.read().unwrap().clone().ok_or_else(|| tr("Noch keine Daten.", "No data yet.").to_owned())?;
+    let affected = pdreset::check(&snapshot, port)?;
+    {
+        let collector = state.collector.lock().unwrap();
+        match collector.as_ref() {
+            Some(c) => c
+                .ec()
+                .ok_or_else(|| tr("Kein EC-Zugriff", "No EC access").to_owned())?
+                .pd_reset_controller(port)?,
+            None => log::info!("mock: PD controller of port {port} reset"),
+        }
+    }
+    log::info!("PD controller of ports {affected:?} reset to renegotiate");
+    // Partners need a moment to attach and negotiate again
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    state.wake.notify();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let latest = state.latest.read().unwrap().clone().unwrap_or(snapshot);
+    Ok(latest.ports.into_iter().filter(|p| affected.contains(&p.index)).collect())
+}
+
+/// Docks with monitors, network and drivers. Reads the OS each time (a few hundred ms), so
+/// the page polls it only while open.
+#[tauri::command(async)]
+pub fn get_dock(state: State<'_, SharedState>) -> Result<DockReport, String> {
+    let snapshot = state.latest.read().unwrap().clone().ok_or_else(|| tr("Noch keine Daten.", "No data yet.").to_owned())?;
+    Ok(if state.mock { dock::mock(&snapshot) } else { dock::read(&snapshot) })
+}
+
+/// Dock report as plain text for issues, with MAC, IP addresses and serial numbers masked
+#[tauri::command(async)]
+pub fn get_dock_text(state: State<'_, SharedState>) -> Result<String, String> {
+    let report = get_dock(state)?;
+    Ok(dock::report::to_text(&dock::report::masked(&report)))
+}
+
 #[tauri::command(async)]
 pub fn charge_full_once(state: State<'_, SharedState>) -> Result<ChargeControl, String> {
     let collector = state.collector.lock().unwrap();
     let mut charge = state.charge.lock().unwrap();
     charge.full_once(collector.as_ref())?;
     Ok(charge.view())
+}
+
+#[tauri::command(async)]
+pub fn charge_full_once_cancel(state: State<'_, SharedState>) -> ChargeControl {
+    let mut charge = state.charge.lock().unwrap();
+    charge.cancel_full_once();
+    let view = charge.view();
+    drop(charge);
+    // Write the limit now instead of on the next poll
+    state.wake.notify();
+    view
 }
 
 #[tauri::command]

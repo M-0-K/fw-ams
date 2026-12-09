@@ -3,6 +3,38 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **Dockingstation-Seite** (Windows): zeigt angesteckte Docks und USB-Hubs mit Slot, Laden
+  (Richtung, Leistung, EPR), Monitoren (Auflösung, Bildrate, Anschluss), Netzwerk
+  (Link-Geschwindigkeit, IPv4, MAC), allen USB-Geräten mit Geschwindigkeit und dem Treiber
+  jedes Geräts. Erkennt Thunderbolt-/USB4-Docks, USB-C-Docks und DisplayLink. Hinweise bei
+  Treiberproblemen, langsamem Netzwerk, USB-3-Geräten im USB-2-Modus und Docks, die den
+  Laptop nicht laden. „Bericht kopieren“ liefert einen Textbericht ohne MAC, IP und
+  Seriennummern. Die Seite liest nur, solange sie offen ist. CLI: `fw-ams dock`
+- **PD neu aushandeln** (experimentell, Ports & Karten, nur mit Zusatzfunktionen): setzt den
+  PD-Controller eines USB-C-Ports zurück, damit Netzteil oder Dock den Vertrag neu aushandeln –
+  wie Ab- und Anstecken. Ein Controller bedient zwei Ports, der Dialog nennt den mit
+  betroffenen Nachbarport. Gesperrt, wenn der Laptop über diesen Controller versorgt wird und
+  der Akku unter 20 % hat. Danach zeigt die Seite den neuen Vertrag (#8)
+- **Leistung aufgeschlüsselt** in der Akku-Karte der Übersicht: APU, Ladeleistung in den Akku
+  und Gesamt; im Akkubetrieb zusätzlich der Rest (Display, RAM, SSD, WLAN). Nur Messwerte: Die
+  tatsächliche Eingangsleistung vom Netzteil misst der EC nicht (nur der Vertrag ist bekannt),
+  das Display hat keinen eigenen Sensor. APU-Wert mit Zusatzfunktionen und Hilfsdienst
+
+### Behoben
+- „Einmalig auf 100 % laden“ hörte weiterhin am Ladelimit auf: Der EC löscht die Freigabe nicht
+  nur beim Setzen, sondern auch bei jedem **Lesen** des Ladelimits – und fw-ams las es alle 2 s.
+  Solange voll geladen wird, liest fw-ams das Limit jetzt nicht mehr, sendet die Freigabe
+  zusätzlich alle 30 s erneut, und der Vorgang lässt sich abbrechen. Übersicht und
+  Schnellansicht zeigen „einmalig bis 100 %“ und die Zeit bis voll (#5)
+- Falsche Meldung „Akku kritisch – nur noch 0 %“ konnte weiterhin auftreten, wenn die
+  Fehlmessung direkt nach dem Standby kam (dann gibt es keinen Vergleichswert). Akku-Warnungen
+  und der automatische Sparmodus brauchen jetzt zwei Messungen in Folge unter der Schwelle (#6)
+- Windows-Energiemodus ließ sich scheinbar nicht umschalten, wenn Windows-Energiesparen an ist
+  (hält „Beste Energieeffizienz“, auch am Netzteil). fw-ams zeigt das jetzt an und erklärt es
+
 ## [0.3.0] – 2026-12-03
 
 ### Neu

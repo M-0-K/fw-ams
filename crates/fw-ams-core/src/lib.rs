@@ -4,7 +4,9 @@
 pub mod alerts;
 pub mod cards;
 pub mod collector;
+pub mod dock;
 pub mod mock;
+pub mod pdreset;
 pub mod model;
 pub mod saver;
 pub mod source;

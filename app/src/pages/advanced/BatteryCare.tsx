@@ -1,4 +1,4 @@
-import { chargeFullOnce, setSettings } from "../../api";
+import { chargeFullOnce, chargeFullOnceCancel, setSettings } from "../../api";
 import type { ChargeControl } from "../../bindings/ChargeControl";
 import type { ChargeParam } from "../../bindings/ChargeParam";
 import type { Settings } from "../../bindings/Settings";
@@ -99,16 +99,22 @@ export default function BatteryCare({
           <Row
             title={tr("Einmalig auf 100 % laden", "Charge to 100 % once")}
             desc={tr(
-              "Z. B. vor einer Reise. Sobald der Akku voll ist (spätestens nach 12 h), gilt das Limit wieder; Ab- und Anstecken unterbricht das nicht.",
-              "E.g. before a trip. Once the battery is full (after 12 h at the latest), the limit applies again; unplugging and plugging in does not interrupt it.",
+              "Z. B. vor einer Reise. Sobald der Akku voll ist (spätestens nach 12 h) oder du abbrichst, gilt das Limit wieder; Ab- und Anstecken unterbricht das nicht.",
+              "E.g. before a trip. Once the battery is full (after 12 h at the latest) or you cancel, the limit applies again; unplugging and plugging in does not interrupt it.",
             )}
           >
-            <Button
-              disabled={!charge?.available || charge.fullOnceActive}
-              onClick={() => run(chargeFullOnce, tr("Lädt diesmal bis 100 %", "Charging to 100 % this time"))}
-            >
-              {charge?.fullOnceActive ? tr("Lädt voll …", "Charging full …") : tr("Voll laden", "Charge full")}
-            </Button>
+            {charge?.fullOnceActive ? (
+              <Button onClick={() => run(chargeFullOnceCancel, tr("Ladelimit gilt wieder", "Charge limit applies again"))}>
+                {tr("Abbrechen", "Cancel")}
+              </Button>
+            ) : (
+              <Button
+                disabled={!charge?.available}
+                onClick={() => run(chargeFullOnce, tr("Lädt diesmal bis 100 %", "Charging to 100 % this time"))}
+              >
+                {tr("Voll laden", "Charge full")}
+              </Button>
+            )}
           </Row>
         </div>
       </Card>

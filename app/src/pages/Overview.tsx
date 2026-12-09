@@ -1,12 +1,17 @@
 import type { Snapshot } from "../bindings/Snapshot";
 import BatteryRing from "../components/BatteryRing";
 import LaptopDiagram from "../components/LaptopDiagram";
+import PowerFlow from "../components/PowerFlow";
 import Stat from "../components/Stat";
 import { chargeStateLabel, duration, na, num, signed, tempColor } from "../format";
 import { tr } from "../i18n";
+import { useTuner } from "../api";
 
 export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts: (slot?: number) => void }) {
   const b = s.battery;
+  // Empty unless advanced features run the tuner sampler (APU power)
+  const { history } = useTuner();
+  const last = history.length ? history[history.length - 1] : null;
   const chargerPort = s.ports.find((p) => p.index === s.charger.port);
   const hottest = s.thermal?.sensors
     .filter((x) => x.celsius !== null)
@@ -19,7 +24,7 @@ export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts:
         <h2 className="mb-4 font-semibold">{tr("Akku", "Battery")}</h2>
         {b ? (
           <div className="flex flex-wrap items-center gap-8">
-            <BatteryRing percent={b.socPercent} state={b.state} limit={b.chargeLimitPercent} />
+            <BatteryRing percent={b.socPercent} state={b.state} limit={b.fullOnce ? 100 : b.chargeLimitPercent} />
             <div className="grid flex-1 grid-cols-2 gap-x-8 gap-y-4 md:grid-cols-3">
               <Stat
                 label={tr("Status", "State")}
@@ -32,7 +37,13 @@ export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts:
                 sub={`${num(b.voltageV, 2, "V")} · ${signed(b.currentA, 2, "A")}`}
               />
               <Stat
-                label={b.state === "charging" ? tr("Bis Ladelimit", "Until charge limit") : tr("Restlaufzeit", "Time left")}
+                label={
+                  b.state !== "charging"
+                    ? tr("Restlaufzeit", "Time left")
+                    : b.fullOnce
+                      ? tr("Bis voll", "Until full")
+                      : tr("Bis Ladelimit", "Until charge limit")
+                }
                 value={duration(b.minutesRemaining)}
               />
               <Stat
@@ -43,7 +54,12 @@ export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts:
               <Stat label={tr("Ladezyklen", "Charge cycles")} value={b.cycleCount ?? na()} />
               <Stat
                 label={tr("Ladelimit", "Charge limit")}
-                value={b.chargeLimitPercent !== null ? `${b.chargeLimitPercent} %` : na()}
+                value={b.fullOnce ? "100 %" : b.chargeLimitPercent !== null ? `${b.chargeLimitPercent} %` : na()}
+                sub={
+                  b.fullOnce
+                    ? tr(`einmalig, danach ${b.chargeLimitPercent ?? "?"} %`, `once, then ${b.chargeLimitPercent ?? "?"} %`)
+                    : undefined
+                }
               />
               <Stat label={tr("Temperatur", "Temperature")} value={num(b.temperatureC, 1, "°C")} />
               <Stat label={tr("Akku", "Battery")} value={b.model ?? na()} sub={b.manufacturer ?? undefined} />
@@ -52,6 +68,7 @@ export default function Overview({ s, onOpenPorts }: { s: Snapshot; onOpenPorts:
         ) : (
           <div className="text-slate-400">{tr("Kein Akku gefunden", "No battery found")}</div>
         )}
+        {b && <PowerFlow s={s} sample={last} />}
       </section>
 
       <section className="card">
