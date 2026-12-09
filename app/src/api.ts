@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Snapshot } from "./bindings/Snapshot";
 import type { Settings } from "./bindings/Settings";
 import type { ChargeControl } from "./bindings/ChargeControl";
+import type { PdPort } from "./bindings/PdPort";
 import type { HistorySample } from "./bindings/HistorySample";
 import type { PowerMode } from "./bindings/PowerMode";
 import type { ResetReport } from "./bindings/ResetReport";
@@ -70,6 +71,7 @@ export const setPowerMode = (mode: PowerMode) => invoke<void>("set_power_mode", 
 export const openPawnioSite = () => invoke<void>("open_pawnio_site");
 export const chargeFullOnce = () => invoke<ChargeControl>("charge_full_once");
 export const chargeFullOnceCancel = () => invoke<ChargeControl>("charge_full_once_cancel");
+export const pdRenegotiate = (port: number) => invoke<PdPort[]>("pd_renegotiate", { port });
 
 /** Tuner state and live history, pushed once per second by the backend */
 export function useTuner(): { view: TunerView | null; history: HistorySample[] } {

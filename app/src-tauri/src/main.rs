@@ -137,6 +137,7 @@ fn main() {
             commands::get_charge_control,
             commands::charge_full_once,
             commands::charge_full_once_cancel,
+            commands::pd_renegotiate,
             commands::get_tuner,
             commands::get_setup,
             commands::get_history,
