@@ -42,9 +42,10 @@ fn groups_devices_and_ties_network_and_monitor() {
     assert_eq!((n.connection.as_deref(), n.speed_mbps, n.up), (Some("Ethernet 3"), Some(100), true));
     assert!(d.hints.iter().any(|h| h.message.contains("100 Mbit/s")), "{:?}", d.hints);
 
-    assert_eq!(d.monitors.len(), 1);
+    assert_eq!(d.monitors.len(), 2);
     let m = &d.monitors[0];
     assert_eq!((m.name.as_str(), m.manufacturer.as_deref(), m.likely), ("DELL S2417DG", Some("Dell"), false));
+    assert_eq!((d.monitors[1].name.as_str(), d.monitors[1].manufacturer.as_deref()), ("LU28R55", Some("Samsung")));
     assert!(r.other_monitors.is_empty());
     // Router, cable, PCIe tunnel and everything below in the driver list
     assert!(d.drivers.iter().any(|x| x.instance_id == XHCI));
@@ -57,7 +58,7 @@ fn no_dock_without_routers_or_hubs() {
     input.tree = DeviceTree::new(input.tree.nodes.into_iter().filter(|n| n.instance_id == GPU || n.instance_id == MONITOR).collect());
     let r = build_mock(&input);
     assert!(r.docks.is_empty());
-    assert_eq!(r.other_monitors.len(), 1, "monitor stays visible without a dock");
+    assert_eq!(r.other_monitors.len(), 2, "monitors stay visible without a dock");
 }
 
 #[test]

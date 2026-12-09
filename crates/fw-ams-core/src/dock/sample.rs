@@ -32,6 +32,7 @@ pub(crate) const NIC: &str = r"USB\VID_0BDA&PID_8153\000001";
 pub(crate) const KEYBOARD: &str = r"USB\VID_046D&PID_C52B\5&3&0&4";
 pub(crate) const KEYBOARD_HID: &str = r"HID\VID_046D&PID_C52B&MI_00\7&4&0&0";
 pub(crate) const MONITOR: &str = r"DISPLAY\DELA0E7\5&1&0&UID279";
+pub(crate) const MONITOR_4K: &str = r"DISPLAY\SAM0F2B\5&1&0&UID280";
 pub(crate) const DOCK_BOX: &str = "{00000000-0000-0000-0000-00aaaaaaaaaa}";
 pub(crate) const KEYBOARD_BOX: &str = "{11111111-1111-1111-1111-111111111111}";
 pub(crate) const NET_GUID: &str = "{22222222-2222-2222-2222-222222222222}";
@@ -91,6 +92,10 @@ fn tb16_tree() -> DeviceTree {
             n.class = Some("Monitor".into());
             n.name = Some("Generic Monitor (Dell S2417DG)".into());
         }),
+        with(node(MONITOR_4K, Some(GPU)), |n| {
+            n.class = Some("Monitor".into());
+            n.name = Some("Generic PnP Monitor".into());
+        }),
     ])
 }
 
@@ -106,6 +111,14 @@ pub fn input() -> DockInput {
                 width: Some(2560),
                 height: Some(1440),
                 refresh_hz: Some(144.0),
+            },
+            RawMonitor {
+                instance_id: Some(MONITOR_4K.into()),
+                name: Some("LU28R55".into()),
+                output: MonitorOutput::DisplayPortTunnel,
+                width: Some(3840),
+                height: Some(2160),
+                refresh_hz: Some(60.0),
             },
         ],
         adapters: vec![RawNetAdapter {

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getDock, getDockText } from "../api";
 import type { Dock } from "../bindings/Dock";
+import type { DockDevice } from "../bindings/DockDevice";
 import type { DockKind } from "../bindings/DockKind";
-import type { DockReport } from "../bindings/DockReport";
 import type { DockMonitor } from "../bindings/DockMonitor";
+import type { DockNetwork } from "../bindings/DockNetwork";
+import type { DockReport } from "../bindings/DockReport";
 import type { DriverInfo } from "../bindings/DriverInfo";
 import type { MonitorOutput } from "../bindings/MonitorOutput";
 import type { UsbSpeed } from "../bindings/UsbSpeed";
@@ -14,32 +16,32 @@ import { localized, tr } from "../i18n";
 /** The page reads the OS each time (a few hundred ms): poll slowly and only while open */
 const POLL_MS = 3000;
 
-const kindLabel: Record<DockKind, string> = localized(() => ({
-  thunderbolt: "Thunderbolt",
-  usb4: "USB4",
-  usbC: tr("USB-C (DisplayPort Alt Mode)", "USB-C (DisplayPort Alt Mode)"),
-  displayLink: "DisplayLink",
-  hub: tr("USB-Hub", "USB hub"),
+const kindStyle: Record<DockKind, { label: string; color: string }> = localized(() => ({
+  thunderbolt: { label: "Thunderbolt", color: "bg-amber-500 text-white" },
+  usb4: { label: "USB4", color: "bg-sky-600 text-white" },
+  usbC: { label: tr("USB-C Alt Mode", "USB-C Alt Mode"), color: "bg-sky-500 text-white" },
+  displayLink: { label: "DisplayLink", color: "bg-violet-500 text-white" },
+  hub: { label: tr("USB-Hub", "USB hub"), color: "bg-slate-500 text-white" },
 }));
 
 const outputLabel: Record<MonitorOutput, string> = localized(() => ({
   internal: tr("intern", "internal"),
   displayPort: "DisplayPort",
-  displayPortTunnel: tr("DisplayPort über USB4/Thunderbolt", "DisplayPort over USB4/Thunderbolt"),
+  displayPortTunnel: tr("DP über Thunderbolt", "DP over Thunderbolt"),
   hdmi: "HDMI",
   dvi: "DVI",
-  indirect: tr("über USB (DisplayLink o. ä.)", "over USB (DisplayLink or similar)"),
+  indirect: tr("über USB", "over USB"),
   wireless: tr("kabellos", "wireless"),
   other: tr("unbekannt", "unknown"),
 }));
 
-const speedLabel: Record<UsbSpeed, string> = localized(() => ({
-  low: "USB 1.0 (1,5 Mbit/s)",
-  full: "USB 1.1 (12 Mbit/s)",
-  high: "USB 2.0 (480 Mbit/s)",
-  super: "USB 3 (5 Gbit/s)",
-  superPlus: "USB 3 (10+ Gbit/s)",
-  unknown: "?",
+const speedStyle: Record<UsbSpeed, { label: string; color: string }> = localized(() => ({
+  low: { label: "USB 1.0", color: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
+  full: { label: "USB 1.1", color: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
+  high: { label: "USB 2.0", color: "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200" },
+  super: { label: "USB 3 · 5G", color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200" },
+  superPlus: { label: "USB 3 · 10G+", color: "bg-emerald-200 text-emerald-900 dark:bg-emerald-800/70 dark:text-emerald-100" },
+  unknown: { label: "?", color: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
 }));
 
 function driverText(d: DriverInfo | null) {
@@ -48,195 +50,274 @@ function driverText(d: DriverInfo | null) {
   return parts || d.inf || "?";
 }
 
-function Rows({ rows }: { rows: [string, string][] }) {
-  return (
-    <table className="w-full text-sm">
-      <tbody>
-        {rows.map(([k, v]) => (
-          <tr key={k} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-            <td className="py-1 pr-4 text-slate-500">{k}</td>
-            <td className="py-1 text-right font-medium tabular-nums">{v}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+function linkSpeed(mbps: number | null) {
+  if (mbps === null) return "—";
+  return mbps >= 1000 ? `${num(mbps / 1000, mbps % 1000 ? 1 : 0)} Gbit/s` : `${mbps} Mbit/s`;
 }
 
-function MonitorRow({ m }: { m: DockMonitor }) {
-  const mode =
-    m.width && m.height
-      ? `${m.width} × ${m.height}${m.refreshHz ? ` @ ${num(m.refreshHz, 0, "Hz")}` : ""}`
-      : tr("Auflösung unbekannt", "resolution unknown");
+function Pill({ children, color }: { children: ReactNode; color: string }) {
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${color}`}>{children}</span>;
+}
+
+const mutedPill = "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+
+function Dot({ on }: { on: boolean }) {
+  return <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${on ? "bg-emerald-500" : "bg-slate-400"}`} />;
+}
+
+function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 py-1 text-sm last:border-0 dark:border-slate-800">
-      <span className="font-medium">
-        {m.name}
-        {m.manufacturer && !m.name.toLowerCase().includes(m.manufacturer.toLowerCase()) && (
-          <span className="text-slate-500"> · {m.manufacturer}</span>
-        )}
-        {m.likely && <span className="text-xs text-slate-500"> ({tr("vermutet", "assumed")})</span>}
-      </span>
-      <span className="tabular-nums text-slate-600 dark:text-slate-300">
-        {mode} · {outputLabel[m.output]}
-      </span>
+    <div className="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800/60">
+      <div className="label">{label}</div>
+      <div className="value mt-0.5 truncate">{value}</div>
+      {sub && <div className="mt-0.5 truncate text-xs text-slate-500">{sub}</div>}
     </div>
   );
 }
 
-function DockCard({ d }: { d: Dock }) {
+function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <div className="label">{title}</div>
+        {aside && <div className="text-xs text-slate-500">{aside}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Screen drawn in the monitor's aspect ratio with the mode inside */
+function MonitorTile({ m }: { m: DockMonitor }) {
+  const ratio = m.width && m.height ? m.width / m.height : 16 / 9;
+  const h = 64;
+  const w = Math.min(Math.max(h * ratio, 80), 150);
+  return (
+    <div className="flex items-center gap-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+      <div className="flex shrink-0 flex-col items-center" style={{ width: 150 }}>
+        <div
+          className="flex flex-col items-center justify-center rounded-md border-2 border-slate-700 bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-inner dark:border-slate-400"
+          style={{ width: w, height: h }}
+        >
+          <div className="text-xs font-semibold tabular-nums">
+            {m.width && m.height ? `${m.width}×${m.height}` : "?"}
+          </div>
+          {m.refreshHz !== null && <div className="text-[10px] opacity-80 tabular-nums">{num(m.refreshHz, 0, "Hz")}</div>}
+        </div>
+        <div className="h-2 w-1.5 bg-slate-700 dark:bg-slate-400" />
+        <div className="h-1 w-8 rounded-full bg-slate-700 dark:bg-slate-400" />
+      </div>
+      <div className="min-w-0 space-y-1">
+        <div className="truncate font-medium">{m.name}</div>
+        <div className="text-xs text-slate-500">{m.manufacturer ?? tr("Hersteller unbekannt", "unknown maker")}</div>
+        <div className="flex flex-wrap gap-1">
+          <Pill color={mutedPill}>{outputLabel[m.output]}</Pill>
+          {m.likely && (
+            <Pill color="bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+              {tr("vermutlich hier", "probably here")}
+            </Pill>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NetworkTile({ n }: { n: DockNetwork }) {
+  const rows: [string, string][] = [
+    [tr("Verbindung", "Connection"), n.connection ?? "?"],
+    ["IPv4", n.ipv4.join(", ") || "—"],
+    ["MAC", n.mac ?? "?"],
+    [tr("Treiber", "Driver"), driverText(n.driver)],
+  ];
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Dot on={n.up} />
+          <span className="truncate font-medium">{n.name}</span>
+        </div>
+        <div className="text-lg font-semibold tabular-nums">
+          {n.up ? linkSpeed(n.speedMbps) : <span className="text-sm font-normal text-slate-500">{tr("kein Kabel", "no cable")}</span>}
+        </div>
+      </div>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="truncate tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function DeviceRow({ x }: { x: DockDevice }) {
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <div className="w-24 shrink-0">
+        <Pill color={mutedPill}>{x.kind}</Pill>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">
+          {x.name}
+          {x.problem !== null && <span className="ml-2 text-xs text-red-600">Code {x.problem}</span>}
+        </div>
+        <div className="truncate text-xs text-slate-500">{driverText(x.driver)}</div>
+      </div>
+      {x.speed && <Pill color={speedStyle[x.speed].color}>{speedStyle[x.speed].label}</Pill>}
+    </li>
+  );
+}
+
+function DeviceList({ title, items }: { title: string; items: DockDevice[] }) {
+  if (!items.length) return null;
+  return (
+    <Section title={title} aside={items.length}>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        {items.map((x, i) => (
+          <DeviceRow key={i} x={x} />
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function DockCard({ d, onCopy }: { d: Dock; onCopy: () => void }) {
   const p = d.power;
-  const slot = d.slotLabel
-    ? `${d.slotLabel}${d.slotGuessed ? ` (${tr("vermutet", "assumed")})` : ""}`
-    : tr("unbekannt", "unknown");
+  const kind = kindStyle[d.kind];
+  const net = d.network[0];
   const builtIn = d.devices.filter((x) => x.builtIn);
   const plugged = d.devices.filter((x) => !x.builtIn);
   return (
-    <Card
-      title={
-        <span>
-          {d.name} <span className="text-sm font-normal text-slate-500">· {kindLabel[d.kind]}</span>
-        </span>
-      }
-    >
-      <div className="space-y-4">
-        {d.hints.length > 0 && (
-          <div className="space-y-2">
-            {d.hints.map((h, i) => (
-              <Notice key={i} tone={h.severity === "warning" ? "warn" : "info"}>
-                {h.message}
-              </Notice>
+    <section className="card space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold">{d.name}</h2>
+            <Pill color={kind.color}>{kind.label}</Pill>
+          </div>
+          <div className="mt-1 text-sm text-slate-500">
+            {[d.vendor, d.firmware && `Firmware ${d.firmware}`].filter(Boolean).join(" · ") || tr("Hersteller unbekannt", "unknown vendor")}
+          </div>
+        </div>
+        <Button onClick={onCopy}>{tr("Bericht kopieren", "Copy report")}</Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile
+          label={tr("Anschluss", "Port")}
+          value={d.slotLabel ?? "?"}
+          sub={d.slotGuessed ? tr("vermutet", "assumed") : d.slotLabel ? tr("erkannt", "detected") : tr("unbekannt", "unknown")}
+        />
+        <Tile
+          label={tr("Laden", "Charging")}
+          value={p ? num(p.powerW, 1, "W") : "—"}
+          sub={
+            p
+              ? p.chargesLaptop
+                ? `${tr("Dock lädt Laptop", "dock charges laptop")}${p.maxPowerW ? ` · max ${num(p.maxPowerW, 0, "W")}` : ""}`
+                : tr("Laptop versorgt Dock", "laptop powers dock")
+              : tr("keine PD-Daten", "no PD data")
+          }
+        />
+        <Tile
+          label={tr("Monitore", "Monitors")}
+          value={d.monitors.length}
+          sub={d.monitors.map((m) => m.name).join(", ") || tr("keine", "none")}
+        />
+        <Tile
+          label={tr("Netzwerk", "Network")}
+          value={net ? (net.up ? linkSpeed(net.speedMbps) : tr("getrennt", "unplugged")) : "—"}
+          sub={net ? (net.ipv4[0] ?? net.connection ?? net.name) : tr("kein Netzwerkchip", "no network chip")}
+        />
+      </div>
+
+      {d.hints.length > 0 && (
+        <div className="space-y-2">
+          {d.hints.map((h, i) => (
+            <Notice key={i} tone={h.severity === "warning" ? "warn" : "info"}>
+              {h.message}
+            </Notice>
+          ))}
+        </div>
+      )}
+
+      {d.monitors.length > 0 && (
+        <Section title={tr("Monitore", "Monitors")}>
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            {d.monitors.map((m, i) => (
+              <MonitorTile key={i} m={m} />
             ))}
           </div>
-        )}
+        </Section>
+      )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <div className="label mb-1">{tr("Anschluss", "Connection")}</div>
-            <Rows
-              rows={[
-                [tr("Slot", "Slot"), slot],
-                [tr("Hersteller", "Vendor"), d.vendor ?? "?"],
-                ["Firmware", d.firmware ?? "?"],
-              ]}
-            />
-          </div>
-          <div>
-            <div className="label mb-1">{tr("Laden", "Charging")}</div>
-            {p ? (
-              <Rows
-                rows={[
-                  [
-                    tr("Richtung", "Direction"),
-                    p.chargesLaptop
-                      ? tr("Dock lädt den Laptop", "dock charges the laptop")
-                      : tr("Laptop versorgt das Dock", "laptop powers the dock"),
-                  ],
-                  [tr("Leistung", "Power"), `${num(p.voltageV, 1, "V")} × ${num(p.currentA, 2, "A")} = ${num(p.powerW, 1, "W")}`],
-                  [tr("Max. angeboten", "Max. offered"), num(p.maxPowerW, 0, "W")],
-                  ["EPR", p.eprActive ? tr("aktiv", "active") : tr("nein", "no")],
-                ]}
-              />
-            ) : (
-              <div className="text-sm text-slate-500">
-                {tr("Kein USB-C-Port zugeordnet – Ladedaten unbekannt.", "No USB-C port assigned – charging data unknown.")}
-              </div>
+      {p && (
+        <Section title={tr("Stromversorgung", "Power")} aside={d.pdPort !== null ? `PD-Port ${d.pdPort}` : undefined}>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <span>
+              <span className="text-slate-500">{tr("Vertrag", "Contract")} </span>
+              <span className="tabular-nums">
+                {num(p.voltageV, 1, "V")} × {num(p.currentA, 2, "A")}
+              </span>
+            </span>
+            {p.maxPowerW !== null && (
+              <span>
+                <span className="text-slate-500">{tr("max. angeboten", "max offered")} </span>
+                <span className="tabular-nums">{num(p.maxPowerW, 0, "W")}</span>
+              </span>
             )}
+            <span>
+              <span className="text-slate-500">EPR </span>
+              {p.eprActive ? tr("aktiv", "active") : tr("nein", "no")}
+            </span>
           </div>
-        </div>
+        </Section>
+      )}
 
-        <div>
-          <div className="label mb-1">{tr("Monitore", "Monitors")}</div>
-          {d.monitors.length ? (
-            d.monitors.map((m, i) => <MonitorRow key={i} m={m} />)
-          ) : (
-            <div className="text-sm text-slate-400">{tr("keine", "none")}</div>
-          )}
-        </div>
-
-        {d.network.length > 0 && (
-          <div>
-            <div className="label mb-1">{tr("Netzwerk", "Network")}</div>
+      {d.network.length > 0 && (
+        <Section title={tr("Netzwerk", "Network")}>
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {d.network.map((n, i) => (
-              <Rows
-                key={i}
-                rows={[
-                  [n.name, n.up ? tr("verbunden", "connected") : tr("kein Kabel / getrennt", "no cable / disconnected")],
-                  [
-                    tr("Geschwindigkeit", "Speed"),
-                    n.speedMbps === null
-                      ? "—"
-                      : n.speedMbps >= 1000
-                        ? `${num(n.speedMbps / 1000, n.speedMbps % 1000 ? 1 : 0)} Gbit/s`
-                        : `${n.speedMbps} Mbit/s`,
-                  ],
-                  [tr("Verbindung", "Connection"), n.connection ?? "?"],
-                  ["IPv4", n.ipv4.join(", ") || "—"],
-                  ["MAC", n.mac ?? "?"],
-                  [tr("Treiber", "Driver"), driverText(n.driver)],
-                ]}
-              />
+              <NetworkTile key={i} n={n} />
             ))}
           </div>
-        )}
+        </Section>
+      )}
 
-        <div>
-          <div className="label mb-1">{tr("Geräte", "Devices")}</div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-slate-500">
-                <th className="py-1 font-normal">{tr("Gerät", "Device")}</th>
-                <th className="py-1 font-normal">{tr("Art", "Type")}</th>
-                <th className="py-1 font-normal">{tr("Geschwindigkeit", "Speed")}</th>
-                <th className="py-1 font-normal">{tr("Treiber", "Driver")}</th>
-              </tr>
-            </thead>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <DeviceList title={tr("Angesteckt", "Plugged in")} items={plugged} />
+        <DeviceList title={tr("Im Dock verbaut", "Built into the dock")} items={builtIn} />
+      </div>
+
+      <details className="rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-slate-800/60">
+        <summary className="label cursor-pointer select-none">
+          {tr(`Alle Treiber (${d.drivers.length} Einträge)`, `All drivers (${d.drivers.length} entries)`)}
+        </summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-xs">
             <tbody>
-              {[...plugged, ...builtIn].map((x, i) => (
-                <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-1">
-                    {x.name}
-                    {x.builtIn && <span className="text-xs text-slate-500"> · {tr("im Dock", "built in")}</span>}
-                    {x.problem !== null && <span className="text-xs text-red-600"> · Code {x.problem}</span>}
+              {d.drivers.map((r, i) => (
+                <tr key={i} className="border-t border-slate-200 align-top dark:border-slate-700">
+                  <td className="py-1" style={{ paddingLeft: `${r.depth * 12}px` }}>
+                    <span className={r.started ? "" : "text-slate-400"}>{r.name}</span>
+                    {r.problem !== null && <span className="text-red-600"> · Code {r.problem}</span>}
                   </td>
-                  <td className="py-1 text-slate-600 dark:text-slate-300">{x.kind}</td>
-                  <td className="py-1 tabular-nums text-slate-600 dark:text-slate-300">
-                    {x.speed ? speedLabel[x.speed] : "—"}
+                  <td className="px-2 py-1 text-slate-500">{r.class ?? "—"}</td>
+                  <td className="px-2 py-1 font-mono text-slate-500">{r.hwId ?? "—"}</td>
+                  <td className="py-1 text-slate-600 dark:text-slate-300">
+                    {driverText(r.driver)}
+                    {r.driver?.inf && <span className="text-slate-400"> · {r.driver.inf}</span>}
                   </td>
-                  <td className="py-1 text-slate-600 dark:text-slate-300">{driverText(x.driver)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-
-        <details className="text-sm">
-          <summary className="label cursor-pointer select-none">
-            {tr(`Alle Treiber (${d.drivers.length} Einträge)`, `All drivers (${d.drivers.length} entries)`)}
-          </summary>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-xs">
-              <tbody>
-                {d.drivers.map((r, i) => (
-                  <tr key={i} className="border-t border-slate-100 align-top dark:border-slate-800">
-                    <td className="py-1" style={{ paddingLeft: `${r.depth * 12}px` }}>
-                      <span className={r.started ? "" : "text-slate-400"}>{r.name}</span>
-                      {r.problem !== null && <span className="text-red-600"> · Code {r.problem}</span>}
-                    </td>
-                    <td className="py-1 px-2 text-slate-500">{r.class ?? "—"}</td>
-                    <td className="py-1 px-2 font-mono text-slate-500">{r.hwId ?? "—"}</td>
-                    <td className="py-1 text-slate-600 dark:text-slate-300">
-                      {driverText(r.driver)}
-                      {r.driver?.inf && <span className="text-slate-400"> · {r.driver.inf}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      </div>
-    </Card>
+      </details>
+    </section>
   );
 }
 
@@ -277,42 +358,37 @@ export default function DockPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">
-          {tr(
-            "Alles hinter einem USB-C-Slot: Monitore, Netzwerk, USB-Geräte und ihre Treiber. Wird alle 3 s neu gelesen, solange die Seite offen ist.",
-            "Everything behind a USB-C slot: monitors, network, USB devices and their drivers. Read again every 3 s while this page is open.",
-          )}
-        </p>
-        <Button onClick={copy}>{tr("Bericht kopieren", "Copy report")}</Button>
-      </div>
       {!report.supported && (
         <Notice tone="info">
           {tr("Die Dock-Erkennung gibt es bisher nur unter Windows.", "Dock detection is available on Windows only so far.")}
         </Notice>
       )}
       {report.supported && report.docks.length === 0 && (
-        <Notice tone="info">
-          {tr(
-            "Kein Dock erkannt. Docks und USB-Hubs erscheinen hier, sobald sie angesteckt sind.",
-            "No dock detected. Docks and USB hubs show up here once they are plugged in.",
-          )}
-        </Notice>
+        <Card title={tr("Kein Dock erkannt", "No dock detected")} actions={<Button onClick={copy}>{tr("Bericht kopieren", "Copy report")}</Button>}>
+          <p className="text-sm text-slate-500">
+            {tr(
+              "Docks und USB-Hubs erscheinen hier, sobald sie angesteckt sind. Die Seite liest alle 3 s neu, solange sie offen ist.",
+              "Docks and USB hubs show up here once they are plugged in. The page reads again every 3 s while it is open.",
+            )}
+          </p>
+        </Card>
       )}
       {report.docks.map((d) => (
-        <DockCard key={d.id} d={d} />
+        <DockCard key={d.id} d={d} onCopy={copy} />
       ))}
       {report.otherMonitors.length > 0 && (
         <Card title={tr("Weitere Monitore", "Other monitors")}>
-          <p className="mb-2 text-xs text-slate-500">
+          <p className="mb-3 text-xs text-slate-500">
             {tr(
               "Keinem Dock eindeutig zuzuordnen (z. B. über eine HDMI-/DisplayPort-Karte oder mehrere mögliche Docks).",
               "Not clearly tied to a dock (e.g. through an HDMI/DisplayPort card or several possible docks).",
             )}
           </p>
-          {report.otherMonitors.map((m, i) => (
-            <MonitorRow key={i} m={m} />
-          ))}
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            {report.otherMonitors.map((m, i) => (
+              <MonitorTile key={i} m={m} />
+            ))}
+          </div>
         </Card>
       )}
       <Toast msg={flash} />
