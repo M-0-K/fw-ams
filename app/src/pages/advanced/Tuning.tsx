@@ -197,11 +197,10 @@ function PowerModeCard({ current, energySaver, run }: { current: PowerMode | nul
             key={m.id}
             role="radio"
             aria-checked={current === m.id}
-            disabled={energySaver && m.id !== "efficiency"}
             onClick={() => run(() => setPowerMode(m.id), `${tr("Energiemodus", "Power mode")}: ${m.label}`)}
             className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
               current === m.id ? "border-accent bg-accent/10" : "border-slate-300 hover:border-accent dark:border-slate-600"
-            } disabled:cursor-not-allowed disabled:opacity-40`}
+            }`}
           >
             <div className="font-medium">
               {current === m.id && "✓ "}
